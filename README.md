@@ -4,10 +4,14 @@ A 3D browser snake game: swallow everything that fits, grow until the rest fits 
 
 Play it at https://ouroboros.lentil.red
 
-## Modes
+## The journey
 
-- **One planet**: swallow all 182 things on a tiny Earth. With others, it's a three-minute match and the longest snake wins.
-- **To the sun**: outgrow the Earth, then eat satellites and spacecraft, small planets and asteroids, gas giants and finally the sun. With others, it's a race.
+1. **Earth**: grow until you can swallow a castle. That is the way off the planet. In a race there is one castle per player, in their colours.
+2. **Orbit**: satellites and spacecraft around the Earth.
+3. **The inner solar system**: a flat disc with the sun in the middle and distances to scale. Fatten up in the asteroid belt, then eat the moons and planets.
+4. **The outer solar system**: a much bigger disc. Asteroids, moons and Saturn's rings first, then Neptune, Uranus, Saturn and Jupiter, and finally the sun.
+
+On the discs the snake speeds up when it is heading into empty space and slows down when it nears something or turns (`CRUISE`, and `cruise` for each level). Alone or as a race: first to swallow the sun wins.
 
 Multiplayer is for up to four snakes, through quick match or a private room with a five-letter code. Browsers without WebGL get a simpler 2D-canvas renderer; add `?simple` to the address to force it.
 
@@ -30,7 +34,7 @@ python3 build.py
 cd dist && PHP_CLI_SERVER_WORKERS=4 php -S localhost:8000
 ```
 
-Needs Python 3 and PHP 7.4 or later. three.js r160 loads from jsDelivr. Tuning values such as speed, growth and turning are near the top of the script in `src/index.html`, and the levels are in `STAGES`.
+Needs Python 3 and PHP 7.4 or later. three.js r160 loads from jsDelivr. Tuning values such as speed, growth and turning are near the top of the script in `src/index.html`, the levels are in `STAGES`, and the orbits are in `O`.
 
 ## Deploying
 

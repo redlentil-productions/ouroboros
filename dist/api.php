@@ -8,14 +8,13 @@
  */
 const DIR_ROOMS = __DIR__ . '/rooms';
 const MAX_PLAYERS = 4;
-const ROUND_MS    = 180000;   // length of a timed match
-const RACE_MS     = 1500000;  // a race to the sun is called off after this
+const RACE_MS     = 2700000;  // a race to the sun is called off after this
 const COUNT_MS    = 4000;     // countdown before it
 const NEXT_MS     = 14000;    // quick match: pause before the next round
 const REGROW_MS   = 25000;    // swallowed things grow back after this
 const GONE_MS     = 20000;    // silent players are dropped after this
 const KEEP        = 170;      // path points kept per player
-const THINGS      = 200;      // ids per world; a thing is world * 1000 + id
+const THINGS      = 400;      // ids per world; a thing is world * 1000 + id
 
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
@@ -52,7 +51,7 @@ function with_room(string $path, callable $fn) {
     flock($h, LOCK_UN); fclose($h);
     return $res;
 }
-function create_room(bool $quick, bool $sun): string {
+function create_room(bool $quick): string {
     $files = glob(DIR_ROOMS . '/*.json') ?: [];
     foreach ($files as $f) if (time() - @filemtime($f) > 1800) @unlink($f);
     if (count($files) > 300) fail('busy', 503);
@@ -62,7 +61,7 @@ function create_room(bool $quick, bool $sun): string {
         for ($i = 0; $i < 5; $i++) $code .= $abc[random_int(0, strlen($abc) - 1)];
         $h = @fopen(DIR_ROOMS . "/$code.json", 'x');
         if (!$h) continue;
-        fwrite($h, json_encode(['code' => $code, 'quick' => $quick, 'sun' => $sun, 'winner' => null, 'end' => 0, 'round' => 0, 'seed' => random_int(1, 1 << 30),
+        fwrite($h, json_encode(['code' => $code, 'quick' => $quick, 'winner' => null, 'end' => 0, 'round' => 0, 'seed' => random_int(1, 1 << 30),
             'start' => 0, 'players' => [], 'eaten' => new stdClass, 'seq' => 0]));
         fclose($h);
         return $code;
@@ -78,7 +77,7 @@ function start_round(array &$room, int $now) {
     $room['round']++;
     $room['seed'] = random_int(1, 1 << 30);
     $room['start'] = $now + COUNT_MS;
-    $room['end'] = $room['start'] + (empty($room['sun']) ? ROUND_MS : RACE_MS);
+    $room['end'] = $room['start'] + RACE_MS;
     $room['winner'] = null;
     $room['eaten'] = [];
     $room['seq'] = 0;
@@ -86,7 +85,6 @@ function start_round(array &$room, int $now) {
 }
 /** Drop silent players and move the round along. */
 function tick(array &$room, int $now) {
-    $room += ['sun' => false, 'winner' => null, 'end' => $room['start'] ? $room['start'] + ROUND_MS : 0];   // rooms from before the race existed
     $room['players'] = array_values(array_filter($room['players'], fn($p) => $now - $p['seen'] < GONE_MS));
     if (!$room['quick']) return;
     $n = count($room['players']);
@@ -109,7 +107,7 @@ function seat(array &$room, string $name, int $now) {
 $now = now_ms();
 
 if ($a === 'create') {
-    $code = create_room(false, !empty($in['sun']));
+    $code = create_room(false);
     out(with_room(room_path($code), function (&$r) use ($in, $now) { return seat($r, clean_name($in['name'] ?? ''), $now); }) ?: ['error' => 'io']);
 }
 
@@ -138,18 +136,17 @@ if ($a === 'quick') {
         if ($alone && !$alone['ok']) out(['stay' => true]);
         if (!$alone) $own = null;
     }
-    $keep = []; $res = null; $name = clean_name($in['name'] ?? ''); $sun = !empty($in['sun']);
+    $keep = []; $res = null; $name = clean_name($in['name'] ?? '');
     foreach ($codes as $code) {
         if (!preg_match('/^[A-Z]{5}$/', $code)) continue;
         if ($code === $own) { $keep[] = $code; continue; }
-        $got = with_room(DIR_ROOMS . "/$code.json", function (&$r) use ($name, $now, $sun, &$res) {
+        $got = with_room(DIR_ROOMS . "/$code.json", function (&$r) use ($name, $now, &$res) {
             tick($r, $now);
             $n = count($r['players']);
             if ($n === 0) return 'empty';
             $left = $r['start'] ? $r['end'] - $now : 0;
-            // not for the last seconds of a match, or a race that is well under way
-            $late = $left > 0 && ($sun ? $now - $r['start'] > 90000 : $left < 30000);
-            if ($res || $n >= MAX_PLAYERS || $late || !empty($r['sun']) !== $sun) return 'skip';
+            $late = $left > 0 && $now - $r['start'] > 90000;       // not a race that is well under way
+            if ($res || $n >= MAX_PLAYERS || $late) return 'skip';
             return seat($r, $name, $now) ?? 'skip';
         });
         if ($got === null) continue;
@@ -163,7 +160,7 @@ if ($a === 'quick') {
     }
     if (!$res && $own) $res = ['stay' => true];
     if (!$res) {
-        $code = create_room(true, $sun);
+        $code = create_room(true);
         $keep[] = $code;
         $res = with_room(room_path($code), function (&$r) use ($name, $now) { return seat($r, $name, $now); });
     }
@@ -187,7 +184,7 @@ $res = with_room(room_path($in['room'] ?? ''), function (&$room) use ($a, $in, $
 
     $fresh = (int) ($in['round'] ?? -1) === $room['round'];
     // the first to swallow the sun ends the race for everyone
-    if ($a === 'sun' && $fresh && !empty($room['sun']) && $room['winner'] === null && $now > $room['start'] && $now < $end
+    if ($a === 'sun' && $fresh && $room['winner'] === null && $now > $room['start'] && $now < $end
         && ($room['players'][$me]['g'] ?? 0) === 3) { $room['winner'] = $room['players'][$me]['s']; $room['end'] = $end = $now; }
     if ($a === 'sync' && $fresh && $room['start']) {
         $p = &$room['players'][$me];
@@ -197,7 +194,7 @@ $res = with_room(room_path($in['room'] ?? ''), function (&$room) use ($a, $in, $
             $ok = true; foreach ($q as $v) if (!is_int($v) && !is_float($v)) $ok = false;
             if (!$ok || $q[0] <= $last || $q[0] > $now + 2000 || $q[0] > $end + 500) continue;
             $q = array_values($q);
-            $q[5] = max(0.5, min(6, $q[5]));
+            $q[5] = max(0.5, min(9, $q[5]));
             $q[8] = max(0, min(3, (int) ($q[8] ?? 0)));
             $p['path'][] = $q; $p['r'] = $q[5]; $p['g'] = $q[8]; $last = $q[0];
         }
@@ -222,7 +219,7 @@ $res = with_room(room_path($in['room'] ?? ''), function (&$room) use ($a, $in, $
     $seq = $fresh ? (int) ($in['seq'] ?? 0) : 0; $ev = [];
     foreach ($room['eaten'] as $id => $e) if ($e[0] > $seq) $ev[] = [(int) $id, $e[1], $e[2]];
     if (!$room['eaten']) $room['eaten'] = new stdClass;
-    return ['now' => now_ms(), 'round' => $room['round'], 'seed' => $room['seed'], 'start' => $room['start'], 'end' => $end, 'sun' => !empty($room['sun']), 'winner' => $room['winner'] ?? null,
+    return ['now' => now_ms(), 'round' => $room['round'], 'seed' => $room['seed'], 'start' => $room['start'], 'end' => $end, 'winner' => $room['winner'] ?? null,
         'seq' => $room['seq'], 'players' => $players, 'ev' => $ev];
 });
 if ($res === null) fail('no_room', 404);

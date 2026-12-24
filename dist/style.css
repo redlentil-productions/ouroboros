@@ -27,8 +27,9 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:4px solid #2f6f
 #hud nav{margin-left:auto;display:flex;gap:8px;pointer-events:auto}
 #hud button{height:44px;padding:0 14px;border-radius:14px;background:var(--cream);box-shadow:0 4px 0 #3a142033}
 #toast{position:fixed;top:24%;left:16px;right:16px;text-align:center;font:400 clamp(20px,4vw,30px)/1.15 'Titan One',Nunito,sans-serif;color:#fff;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;opacity:0;transition:opacity .25s;pointer-events:none}
+#map{position:fixed;inset:auto auto 20px 16px;width:150px;height:150px;border-radius:50%;pointer-events:none}
 #hop{position:fixed;right:20px;bottom:24px;width:92px;height:92px;border-radius:50%;background:conic-gradient(var(--sun) var(--p,100%),#fff4d688 0);font:400 22px 'Titan One',Nunito,sans-serif;box-shadow:0 5px 0 #3a142055}
-@media(max-width:520px){#count{font-size:17px}#hud{gap:8px;inset:10px 10px auto}#hud button{padding:0 10px;font-size:15px}.solo #len{display:none}}
+@media(max-width:520px){#count{font-size:17px}#hud{gap:8px;inset:10px 10px auto}#hud button{padding:0 10px;font-size:15px}.solo #len{display:none}#map{width:112px;height:112px}#goals{gap:3px}#goals b{font-size:12px;padding:0 5px}#goals .done{display:none}}
 #menu{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:16px;padding:clamp(16px,4vh,48px) 16px;text-align:center;z-index:2;touch-action:pan-y}
 #menu h1{margin:0;font:400 clamp(40px,10vw,88px)/.95 'Titan One',Nunito,sans-serif;color:#fff;-webkit-text-stroke:12px var(--ink);paint-order:stroke fill}
 #card{background:var(--cream);border-radius:26px;padding:18px 22px 20px;width:100%;max-width:540px;box-shadow:0 7px 0 #3a142044}
@@ -41,8 +42,6 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:4px solid #2f6f
 .row{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
 input{font:inherit;font-size:16px;color:inherit;height:46px;border:3px solid #3a142033;border-radius:14px;background:#fff;padding:0 12px;user-select:text;-webkit-user-select:text}
 #card #away{margin:22px 0 0}
-#modes{margin:0 0 14px;gap:0;flex-wrap:nowrap}
-#modes button{flex:1;max-width:190px;height:46px;background:#3a14201c;border-radius:15px 0 0 15px;font-weight:900}#modes #m1{border-radius:0 15px 15px 0}#modes [aria-pressed=true]{background:var(--ink);color:#fff}
 #name{width:150px}#code{width:112px;text-transform:uppercase;letter-spacing:.12em}
 #mp,#away{margin-top:16px;padding-top:14px;border-top:3px dotted #3a142033}
 .small{font-size:15px;margin:12px 0 0!important}
