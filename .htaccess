@@ -1,5 +1,8 @@
 # The whole repo is deployed here, but visitors only ever see dist/.
 Options -Indexes
 RewriteEngine On
+# The folder also sits inside lentil.red: send that address to the game's own.
+RewriteCond %{HTTP_HOST} ^(www\.)?lentil\.red$ [NC]
+RewriteRule ^ https://ouroboros.lentil.red/ [R=301,L]
 RewriteCond %{REQUEST_URI} !^/dist/
 RewriteRule ^(.*)$ dist/$1 [L]

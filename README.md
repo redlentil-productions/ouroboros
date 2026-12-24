@@ -2,7 +2,7 @@
 
 A 3D browser snake game: swallow everything that fits, grow until the rest fits too, and never bite your own tail.
 
-Play it at https://lentil.red/apps/ouroboros/
+Play it at https://ouroboros.lentil.red
 
 ## Modes
 
@@ -18,7 +18,8 @@ Multiplayer is for up to four snakes, through quick match or a private room with
 - `src/rooms.js`: the browser's calls to `api.php`
 - `src/app.json`: the card on lentil.red/apps
 - `build.py`: builds `dist/` from `src/`
-- `dist/`: the files to upload to `apps/ouroboros/` on the site
+- `dist/`: the built site. Commit it: it is what visitors get
+- `.htaccess`: serves `dist/` and hides the rest of the repo
 
 ## Working on it
 
@@ -30,3 +31,9 @@ cd dist && PHP_CLI_SERVER_WORKERS=4 php -S localhost:8000
 ```
 
 Needs Python 3 and PHP 7.4 or later. three.js r160 loads from jsDelivr. Tuning values such as speed, growth and turning are near the top of the script in `src/index.html`, and the levels are in `STAGES`.
+
+## Deploying
+
+Every push to `main` goes live at https://ouroboros.lentil.red: Hostinger pulls the repo, and nothing is built on the server. Run `python3 build.py` and test before you push.
+
+The card on lentil.red/apps comes from `app.json` in that site's `apps/ouroboros/` folder, which also redirects old links here.
