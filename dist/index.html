@@ -27,7 +27,7 @@
  <h1 id="title">Ouroboros</h1>
  <div id="card">
  <div id="home">
- <p id="msg">Swallow everything that fits and never bite your own tail. Grow big enough to eat a castle, leave the Earth, then eat your way through the solar system until only the sun is left.</p>
+ <p id="msg">Swallow everything that fits and never bite your own tail. Eat the Earth clean, castle and all, then clear the solar system level by level until only the sun is left.</p>
  <button id="go" class="big">Start slithering</button><button id="over" class="plain" hidden>Start again from Earth</button>
  <div id="mp" hidden>
  <p>Or race up to three others. First to swallow the sun wins.</p>
@@ -298,6 +298,7 @@ const STAGES=[
 STAGES.slice(1).forEach(s=>s.kinds.forEach(k=>k.geo=model(k.geo)));
 for(const [i,ids,wide] of [[2,['mercury','venus','earth','mars'],.12],[3,['jupiter','saturn','uranus','neptune'],.35]])STAGES[i].lines=[...ids.map(p=>[O[p].r,wide,.5,'#7f9be8']),[STAGES[i].edge,wide*3,.6,'#ffcf3f']];
 let NET=null,stage=0,resume=0,finale=null,lamp=1,night=0,orbitT=0;const tour={time:0,eaten:0};
+const left=()=>items.filter(i=>i.eat===undefined&&!i.sun&&!i.k.flare).length;          // solo: a level is done when this reaches 0
 const goals=()=>STAGES[stage].kinds.filter(k=>k.goal).sort((a,b)=>a.size-b.size);
 const dots=(n,r,size,op,att)=>{const p=new Float32Array(n*3);for(let i=0;i<n;i++){const v=V(random()-.5,random()-.5,random()-.5).normalize();v.multiplyScalar(r).toArray(p,i*3)}const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));const m=new T.Points(g,new T.PointsMaterial({color:'#fff',size,sizeAttenuation:att,transparent:true,opacity:op,fog:false,depthWrite:false}));m.visible=false;m.frustumCulled=false;scene.add(m);return m};
 const stars=dots(LOW?260:900,1100,2.2,1,false),dust=dots(LOW?160:900,1,.16,.55,true);
@@ -418,7 +419,7 @@ scene.add(arrow);
 const DS=.4;let S,mode='menu';
 const grown=s=>lengthFor(s.r)+s.extra;
 function newSnake(slot,n,f,r=START_R,extra=0){
- const s={extra,flares:0,len:lengthFor(START_R),slot,stage,got:new Set(),look:look(slot),n:n.clone(),f:f.clone(),cf:f.clone(),r,showR:r,L:lengthFor(r)+extra,h:0,hop:-1,wait:0,dist:0,base:0,trail:[],bulges:[],eaten:0,time:0,open:1,scale:1,die:0,cut:1,safe:0,mouth:V(),axis:V(0,1,0),shown:0,pace:1,calm:0,get u(){return upOf(this.n)}};
+ const s={extra,flares:0,len:lengthFor(START_R),slot,stage,got:new Set(),look:look(slot),n:n.clone(),f:f.clone(),cf:f.clone(),r,showR:r,L:lengthFor(r)+extra,h:0,hop:-1,wait:0,dist:0,base:0,trail:[],bulges:[],eaten:0,total:max(1,left()),time:0,open:1,scale:1,die:0,cut:1,safe:0,mouth:V(),axis:V(0,1,0),shown:0,pace:1,calm:0,get u(){return upOf(this.n)}};
  const count=60;s.dist=count*DS;                                   // lay a starting trail behind the head
  for(let i=0;i<=count;i++){const p=n.clone();walkOn(p,f.clone(),-(count-i)*DS);s.trail.push([p,0])}
  return s;
@@ -481,8 +482,8 @@ const CASTLE_R=CASTLE/FIT;                        // thick enough for a castle
 function hud(){
  $('hud').className=NET?'':'solo';$('room').hidden=!NET;if(NET)$('room').textContent='Room '+NET.room;$('bar').hidden=!!NET;$('score').hidden=!NET;
  const g=$('goals');g.hidden=false;
- $('count').textContent=NET&&!(NET.start&&NET.now()>=NET.start)?NET.clock():S.sunUp?'Swallow the sun':S.flaring?'Solar flares: '+S.flares+' of '+FLARES:STAGES[stage].title;$('len').textContent=lengthText(S.L);
- $('bar').hidden=!!stage;$('bar').firstChild.style.width=clamp((S.r-START_R)/(CASTLE_R-START_R),0,1)*100+'%';
+ $('count').textContent=NET&&!(NET.start&&NET.now()>=NET.start)?NET.clock():S.sunUp?'Swallow the sun':S.flaring?'Solar flares: '+S.flares+' of '+FLARES:NET?STAGES[stage].title:STAGES[stage].short+': '+left()+' left';$('len').textContent=lengthText(S.L);
+ $('bar').hidden=NET?!!stage:!!S.flaring;$('bar').firstChild.style.width=(NET?clamp((S.r-START_R)/(CASTLE_R-START_R),0,1):1-left()/S.total)*100+'%';   // solo: how much of the level is eaten
  {const sig=stage+'|'+[...S.got]+'|'+goals().filter(k=>k.size<=S.r*FIT).length;if(g.sig!==sig){g.sig=sig;g.replaceChildren(...goals().map(k=>{const b=document.createElement('b');b.textContent=k.label;b.className=S.got.has(k.label)?'done':k.size<=S.r*FIT?'fits':'';return b}))}}
  if(NET)ranking($('score'));
 }
@@ -518,7 +519,7 @@ function step(dt){
  S.open+=((near?1.12:.94)-S.open)*min(1,dt*10);
  lay(S,was,wasH);
  if(play){const hit=crashed();if(hit)die(hit)}
- if(mode=='play'&&!(NET&&!NET.start)&&goals().every(k=>S.got.has(k.label))){if(stage<3)lift();else if(!S.flaring)flareUp();else if(!S.sunUp&&S.flares>=FLARES)readyForSun()}
+ if(mode=='play'&&!(NET&&!NET.start)&&(NET?goals().every(k=>S.got.has(k.label)):!left())){if(stage<3)lift();else if(!S.flaring)flareUp();else if(!S.sunUp&&S.flares>=FLARES)readyForSun()}
  }else if(mode=='launch'){                                        // up and away, then the next, bigger world
  S.fly+=dt/3;const k=S.fly,was=S.n.clone(),wasH=S.h,h0=S.h0;
  walkOn(S.n,S.f,speedFor(r)*dt);S.h=h0+130*k**2.3;S.hop=-1;S.open=1;lay(S,was,wasH);
@@ -557,7 +558,7 @@ function shore(dt){                                              // the rim of a
  if(o>-.25){const way=S.f.x*out.z-S.f.z*out.x>=0?-1:1;S.f.applyAxisAngle(UP,way*-min(3.2,turnFor(S.r,speedFor(S.r))*1.6)*dt);S.pace=min(S.pace,1);if(o>.6&&toastT<=0)toast(stage===2?'Nothing but giants out there. Finish the inner planets first!':'That’s the edge of the solar system',1.8)}
 }
 function lift(){
- mode='launch';S.fly=0;S.h0=S.h;$('hop').hidden=true;toast(['One castle down. You’ve outgrown the Earth!','Onward, to the planets!','Now for the giants!'][stage],2.4);
+ mode='launch';S.fly=0;S.h0=S.h;$('hop').hidden=true;toast([NET?'One castle down. You’ve outgrown the Earth!':'Not a crumb left. You’ve outgrown the Earth!','Onward, to the planets!','Now for the giants!'][stage],2.4);
  [262,330,392,523].forEach((f,i)=>tone(f,f*1.5,.5,'triangle',.18,i*.28));
 }
 function arrive(i){
@@ -650,7 +651,7 @@ const headPos=(s,o)=>raise(o.copy(s.n),s.h+s.showR*.85);
  moment behind, which keeps them smooth; you crash into the bodies you can see. */
 const ONLINE=/(^|\.)lentil\.red$|^localhost$|^127\./.test(location.hostname);
 $('mp').hidden=!ONLINE;$('away').hidden=ONLINE;
-const BUILD='0a03343d';                                              // filled in by build.py
+const BUILD='335b1564';                                              // filled in by build.py
 /* A tab left open since before an update reloads itself, but only from the menu, so no game is ever lost. */
 let checked=-1e9;
 async function freshen(){
@@ -826,8 +827,8 @@ function draw(dt){
  stars.visible=night>0;stars.material.opacity=night*lamp;dust.material.opacity=.55*lamp;sun.intensity=2.6*lamp;sky.intensity=(stage?2:1.7)*lamp;sunMat.color.setScalar(lamp);glowMat.opacity=lamp;if(scene.fog)scene.fog.color.setRGB(.003*lamp,.005*lamp,.02*lamp);
  if(!LOW){cr.forEach((c,i)=>{ob.position.copy(c.p);ob.scale.setScalar(c.t>0?c.s*c.t*1.6:0);ob.updateMatrix();crumbs.setMatrixAt(i,ob.matrix)});crumbs.instanceMatrix.needsUpdate=true}
  const r=S.showR,idle=mode=='menu'||mode=='lobby';
- let bestD=1e9,near=null;if(mode=='play')for(const it of items)if(it.eat===undefined&&it.k.size<=S.r*FIT){const d=arc(it.n,S.n)-(it.k.goal&&!S.got.has(it.k.label)?5000:0);if(d<bestD){bestD=d;near=it}}
- if(near)bestD=arc(near.n,S.n);arrow.visible=!!near&&bestD>10+r*5;
+ let bestD=1e9,near=null;if(mode=='play')for(const it of items)if(it.eat===undefined&&it.k.size<=S.r*FIT){const d=arc(it.n,S.n)-(NET&&it.k.goal&&!S.got.has(it.k.label)?5000:0);if(d<bestD){bestD=d;near=it}}
+ if(near)bestD=arc(near.n,S.n);arrow.visible=!!near&&bestD>(!NET&&left()<=12?4+r*4:10+r*5);   // it stays on longer for the last few
  if(arrow.visible){const n=S.n.clone(),f=tangent(near.n.clone().sub(S.n),S.n);walkOn(n,f,r*4+2);pose(arrow,n,f,r*2.4+.8);arrow.scale.setScalar(.7+r*.55)}
  if(idle){
  spin+=dt*.12;raise(q.copy(S.n),0);X.crossVectors(S.u,S.f);
@@ -880,13 +881,14 @@ const TINT={Mercury:'#a9a09a',Venus:'#f0d59a',Earth:'#4f9bf0',Mars:'#e87048',Jup
 function drawMap(){                                              // yellow rings mark what fits; the pale band is the asteroid belt
  const c=$('map'),show=mode=='play'||mode=='dying'||mode=='paused';c.hidden=!show;if(!show)return;
  const N=300,s=STAGES[stage],k=(N/2-6)/s.edge,g=c.getContext('2d');if(c.height!==N)c.width=c.height=N;
+ const few=!NET&&left()<=30;                                       // the last small things stand out
  const dot=(n,r,col)=>{g.fillStyle=col;g.beginPath();g.arc(n.x*k,n.z*k,r,0,7);g.fill()};
  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,N,N);g.translate(N/2,N/2);
  g.fillStyle='#0a1030d9';g.beginPath();g.arc(0,0,N/2-3,0,7);g.fill();g.strokeStyle='#fff4d6';g.lineWidth=4;g.stroke();
  for(const b of s.bands){g.strokeStyle='#d9b98f55';g.lineWidth=(b[1]-b[0])*k;g.beginPath();g.arc(0,0,(b[0]+b[1])/2*k,0,7);g.stroke()}
  g.lineWidth=1.5;g.strokeStyle='#8fa6e866';for(const l of s.lines.slice(0,-1)){g.beginPath();g.arc(0,0,l[0]*k,0,7);g.stroke()}
  for(const it of items){if(it.eat!==undefined)continue;const L=it.k.label;
- if(it.sun)dot(it.n,11,'#ffcf3f');else if(it.k.flare)dot(it.n,6,'#ff9a2e');else if(!it.k.goal){dot(it.n,L?2.6:1.5,L?'#ffffffcc':'#ffffff66');continue}
+ if(it.sun)dot(it.n,11,'#ffcf3f');else if(it.k.flare)dot(it.n,6,'#ff9a2e');else if(!it.k.goal){dot(it.n,few?4.5:L?2.6:1.5,few?'#ffcf3f':L?'#ffffffcc':'#ffffff66');continue}
  else if(S.got.has(L))continue;else dot(it.n,TINT[L]?5+it.k.size*.6:4,TINT[L]||'#d8d2c8');
  if(it.k.size<=S.r*FIT){g.strokeStyle='#ffcf3f';g.lineWidth=3;g.beginPath();g.arc(it.n.x*k,it.n.z*k,it.sun?16:12,0,7);g.stroke()}}
  g.lineJoin=g.lineCap='round';for(const o of snakes()){g.strokeStyle=SKINS[o.slot][0];g.lineWidth=max(3,o.showR*1.7*k);g.beginPath();const L=lenOf(o)*o.cut;for(let d=0;d<L;d+=max(3,o.showR*1.5)){back(o,d,q);g.lineTo(q.x*k,q.z*k)}g.stroke()}   // bodies
@@ -922,7 +924,7 @@ function start(){
 }
 function pause(){
  if(NET){if($('menu').hidden)quit();return}
- if(mode=='play'){mode='paused';menu('Paused','Next up: '+(S.sunUp?'swallow the sun':S.flaring?'eat the solar flares':STAGES[stage].title.replace(/^[A-Z]/,c=>c.toLowerCase()))+'.','Keep slithering')}else if(mode=='paused')start()}
+ if(mode=='play'){mode='paused';menu('Paused','Next up: '+(S.sunUp?'swallow the sun':S.flaring?'eat the solar flares':'clear '+['the Earth','the satellites and spacecraft','the inner solar system','the outer solar system'][stage]+', '+left()+' left')+'.','Keep slithering')}else if(mode=='paused')start()}
 $('go').onclick=start;$('over').onclick=()=>{resume=0;start()};$('pause').onclick=e=>{e.currentTarget.blur();pause()};
 $('quick').onclick=()=>enter('quick');$('make').onclick=()=>enter('create');
 $('join').onclick=()=>{const c=$('code').value.trim().toUpperCase();if(/^[A-Z]{5}$/.test(c))enter('join',{room:c});else{$('err').textContent='Room codes are five letters.';$('err').hidden=false}};
@@ -957,7 +959,7 @@ function frame(t){
  if(mode!='paused')for(let d=dt;d>1e-6;d-=.02)step(min(d,.02));
  draw(dt);
 }
-window.game={startAt,STAGES,setStage,arrive,arc,lenOf,get stage(){return stage},get lamp(){return lamp},step,draw,start,hop,key,KINDS,FIT,LOW,get S(){return S},get items(){return items},get mode(){return mode},get NET(){return NET}};
+window.game={left,startAt,STAGES,setStage,arrive,arc,lenOf,get stage(){return stage},get lamp(){return lamp},step,draw,start,hop,key,KINDS,FIT,LOW,get S(){return S},get items(){return items},get mode(){return mode},get NET(){return NET}};
 requestAnimationFrame(frame);
 }
 }

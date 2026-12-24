@@ -6,12 +6,14 @@ Play it at https://ouroboros.lentil.red
 
 ## The journey
 
-1. **Earth**: grow until you can swallow a castle. That is the way off the planet. In a race there is one castle per player, in their colours.
+Playing alone, a level ends only when everything on it has been eaten. In a race the big things are enough: the castle, the spacecraft, the Moon and the planets.
+
+1. **Earth**: from apples up to a castle. In a race the castle is the way off the planet, and there is one per player, in their colours.
 2. **Orbit**: satellites and spacecraft around the Earth.
 3. **The inner solar system**: a flat disc with the sun in the middle and distances to scale. Fatten up in the asteroid belt, then eat the moons and planets.
 4. **The outer solar system**: a much bigger disc. Asteroids, moons and Saturn's rings first, then Neptune, Uranus, Saturn and Jupiter, and finally the sun.
 
-Every bite makes the snake longer: by castle size it can reach right round the Earth (`EARTH_LONG`), and in space it grows faster still (`long` for each level). When the last planet is gone the sun throws out flares (`FLARES`): eat them all, close around the sun and with that long tail behind you, and the sun finally fits.
+Every bite makes the snake longer: by castle size it can reach right round the Earth (`EARTH_LONG`), and in space it grows faster still (`long` for each level). When the outer solar system is cleared (in a race, when its last planet is gone) the sun throws out flares (`FLARES`): eat them all, close around the sun and with that long tail behind you, and the sun finally fits.
 
 On the discs the snake speeds up when it is heading into empty space and slows down when it nears something or turns (`CRUISE`, and `cruise` for each level). Alone or as a race: first to swallow the sun wins.
 
