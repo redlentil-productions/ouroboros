@@ -93,7 +93,7 @@ input{font:inherit;font-size:16px;color:inherit;height:46px;border:3px solid #3a
       </div>
       <p id="away" hidden>Want to play against friends? <a href="https://ouroboros.lentil.red/" target="_blank" rel="noopener">Multiplayer is at ouroboros.lentil.red</a></p>
       <p id="keys" class="small">Steer with ← → or A D, hop with Space. On a phone, hold the left or right side of the screen.</p>
-      <p id="soft" class="small" hidden>3D graphics are turned off in this browser, so you’re seeing a simpler version. In Chrome, turning on “Use graphics acceleration when available” under Settings, System may bring back the full look.</p>
+      <p id="soft" class="small" hidden>3D graphics are turned off in this browser, so you’re seeing a simpler version. Turning on graphics acceleration in the browser’s settings may bring back the full look. On an older Mac, try Firefox ESR instead.</p>
     </div>
     <div id="lobby" hidden>
       <div id="invite"><p>Send this code to your friends</p><div id="roomcode"></div><div class="row" style="margin:8px 0 14px"><button id="copy" class="alt">Copy invite link</button></div></div>
@@ -134,7 +134,7 @@ const CRUISE={near:14,ramp:60,up:.9,down:5};               // full brake this cl
 
 /* ---------- renderer: WebGL, or a plain 2D painter where the browser has none ---------- */
 let ren=null,LOW=false;
-if(!/[?&]simple\b/.test(location.search))try{ren=new T.WebGLRenderer({antialias:true,alpha:true})}catch{}
+if(!/[?&]simple\b/.test(location.search))try{ren=new T.WebGLRenderer({antialias:true,alpha:true});if(ren.getContext().isContextLost())ren=null}catch{ren=null}   // Safari on old Macs hands out contexts that are already lost
 if(ren){ren.setPixelRatio(min(devicePixelRatio,2));ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap}
 else{LOW=true;ren=painter();$('soft').hidden=false}
 document.body.prepend(ren.domElement);
@@ -235,8 +235,9 @@ const sky=new T.HemisphereLight('#e8fbff','#c79a5a',1.7);scene.add(sky);
 const sun=new T.DirectionalLight('#fff1cf',2.6);
 sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); sun.shadow.bias=-.0006; sun.shadow.normalBias=.12;
 scene.add(sun,sun.target);
-function resize(){const w=innerWidth,h=innerHeight;ren.setSize(w,h,false);cam.aspect=w/h;fov=cam.fov=w<h?72:55;cam.updateProjectionMatrix()}
-addEventListener('resize',resize);resize();
+function resize(){const w=innerWidth,h=innerHeight;ren.setSize(w,h,false);cam.aspect=w/h;fov=cam.fov=w<h?72:55;cam.updateProjectionMatrix();stale=true}
+let stale=true;                               // a paused game is drawn once, then again only when this is set
+addEventListener('resize',resize);ren.domElement.addEventListener('webglcontextrestored',()=>stale=true);resize();
 
 /* planet: flat-shaded ball with meadow, sand, ponds and a snow cap */
 let planet;
@@ -1072,7 +1073,8 @@ function frame(t){
   requestAnimationFrame(frame);if(window.game.hold)return;
   const dt=min(.1,(t-last)/1000||0);last=t;
   if(mode!='paused')for(let d=dt;d>1e-6;d-=.02)step(min(d,.02));
-  draw(dt);
+  if(mode!='paused')stale=true;else if(!stale)return;
+  draw(dt);if(mode=='paused')stale=false;
 }
 // handy for tinkering in the console
 window.game={left,startAt,STAGES,setStage,arrive,arc,lenOf,get stage(){return stage},get lamp(){return lamp},step,draw,start,hop,key,KINDS,FIT,LOW,get S(){return S},get items(){return items},get mode(){return mode},get NET(){return NET}};
