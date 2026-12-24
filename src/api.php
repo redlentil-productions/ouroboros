@@ -16,6 +16,8 @@ const GONE_MS     = 20000;    // silent players are dropped after this
 const KEEP        = 170;      // path points kept per player
 const THINGS      = 400;      // ids per world; a thing is world * 1000 + id
 
+define('VERSION', trim((string) @file_get_contents(__DIR__ . '/version.txt')));   // written by build.py
+
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
 
@@ -61,7 +63,7 @@ function create_room(bool $quick): string {
         for ($i = 0; $i < 5; $i++) $code .= $abc[random_int(0, strlen($abc) - 1)];
         $h = @fopen(DIR_ROOMS . "/$code.json", 'x');
         if (!$h) continue;
-        fwrite($h, json_encode(['code' => $code, 'quick' => $quick, 'winner' => null, 'end' => 0, 'round' => 0, 'seed' => random_int(1, 1 << 30),
+        fwrite($h, json_encode(['code' => $code, 'v' => VERSION, 'quick' => $quick, 'winner' => null, 'end' => 0, 'round' => 0, 'seed' => random_int(1, 1 << 30),
             'start' => 0, 'players' => [], 'eaten' => new stdClass, 'seq' => 0]));
         fclose($h);
         return $code;
@@ -106,6 +108,9 @@ function seat(array &$room, string $name, int $now) {
 
 $now = now_ms();
 
+// Different versions build different worlds, so nobody enters a room from an old page.
+if (in_array($a, ['create', 'join', 'quick'], true) && ($in['v'] ?? '') !== VERSION) fail('old', 409);
+
 if ($a === 'create') {
     $code = create_room(false);
     out(with_room(room_path($code), function (&$r) use ($in, $now) { return seat($r, clean_name($in['name'] ?? ''), $now); }) ?: ['error' => 'io']);
@@ -113,9 +118,11 @@ if ($a === 'create') {
 
 if ($a === 'join') {
     $res = with_room(room_path($in['room'] ?? ''), function (&$r) use ($in, $now) {
+        if (($r['v'] ?? '') !== VERSION) return 'old_room';
         return seat($r, clean_name($in['name'] ?? ''), $now) ?? 'full';
     });
     if ($res === null) fail('no_room', 404);
+    if ($res === 'old_room') fail('old_room', 409);
     if ($res === 'full') fail('full', 409);
     out($res);
 }
@@ -146,7 +153,7 @@ if ($a === 'quick') {
             if ($n === 0) return 'empty';
             $left = $r['start'] ? $r['end'] - $now : 0;
             $late = $left > 0 && $now - $r['start'] > 90000;       // not a race that is well under way
-            if ($res || $n >= MAX_PLAYERS || $late) return 'skip';
+            if ($res || $n >= MAX_PLAYERS || $late || ($r['v'] ?? '') !== VERSION) return 'skip';
             return seat($r, $name, $now) ?? 'skip';
         });
         if ($got === null) continue;

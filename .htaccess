@@ -1,5 +1,11 @@
 # The whole repo is deployed here, but visitors only ever see dist/.
 Options -Indexes
+# Browsers must check for a new page on every visit. The styles and scripts it loads carry a tag that changes with their contents.
+<IfModule mod_headers.c>
+<FilesMatch "^(index\.html|version\.txt)$">
+Header set Cache-Control "no-cache"
+</FilesMatch>
+</IfModule>
 RewriteEngine On
 # This folder also sits inside lentil.red, as /ouroboros: send only that address to the game's own.
 RewriteCond %{HTTP_HOST} ^(www\.)?lentil\.red$ [NC]

@@ -40,4 +40,6 @@ Needs Python 3 and PHP 7.4 or later. three.js r160 loads from jsDelivr. Tuning v
 
 Every push to `main` goes live at https://ouroboros.lentil.red: Hostinger pulls the repo, and nothing is built on the server. Run `python3 build.py` and test before you push.
 
+The build also writes `dist/version.txt`. A tab still running an older version reloads itself from the menu, and the server won't let it into a room.
+
 The card on lentil.red/apps comes from `app.json` in that site's `apps/ouroboros/` folder, which also redirects old links here.

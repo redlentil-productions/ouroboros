@@ -31,8 +31,11 @@ html = re.sub(r'<!--/?meta-->\n', '', html)
 html = re.sub(r'^\s*//[^\n]*\n', '', html, flags=re.M)              # drop comment-only lines
 html = re.sub(r'^ {2,}', ' ', html, flags=re.M)                     # and deep indentation
 
+version = tag(html + css + worlds + rooms + (src / 'api.php').read_text())      # the page and the server compare this, so old tabs reload
+html = html.replace('__BUILD__', version)
+
 dist.mkdir(exist_ok=True)
-for name, text in {'index.html': html, 'style.css': css, 'worlds.js': worlds, 'rooms.js': rooms}.items():
+for name, text in {'index.html': html, 'style.css': css, 'worlds.js': worlds, 'rooms.js': rooms, 'version.txt': version}.items():
     (dist / name).write_text(text)
 for name in ('api.php', 'app.json'):
     shutil.copy(src / name, dist / name)

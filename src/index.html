@@ -747,7 +747,21 @@ const headPos=(s,o)=>raise(o.copy(s.n),s.h+s.showR*.85);
    moment behind, which keeps them smooth; you crash into the bodies you can see. */
 const ONLINE=/(^|\.)lentil\.red$|^localhost$|^127\./.test(location.hostname);
 $('mp').hidden=!ONLINE;$('away').hidden=ONLINE;
-const ERR={no_room:'No room with that code.',full:'That room already has four snakes.',gone:'You were away too long, so the room let your place go.',busy:'Too many rooms are open. Try again in a minute.',io:'The server could not open a room.'};
+const BUILD='__BUILD__';                                              // filled in by build.py
+/* A tab left open since before an update reloads itself, but only from the menu, so no game is ever lost. */
+let checked=-1e9;
+async function freshen(){
+  const idle=()=>!NET&&(mode=='menu'||mode=='over'&&!resume);
+  if(!ONLINE||document.hidden||!idle()||performance.now()-checked<10000)return;checked=performance.now();
+  try{const r=await fetch('version.txt',{cache:'no-store'}),v=r.ok?(await r.text()).trim():'';if(/^[0-9a-f]{8}$/.test(v)&&v!==BUILD&&idle())await reload()}catch{}
+}
+async function reload(room){                                          // false if it has only just tried
+  try{if(Date.now()-(+sessionStorage.getItem('ouroboros-reload')||0)<60000)return false;sessionStorage.setItem('ouroboros-reload',Date.now());localStorage.setItem('ouroboros-name',$('name').value.trim())}catch{return false}
+  const to=room?location.pathname+'?room='+room:location.pathname+location.search;
+  try{await fetch(to,{cache:'reload'})}catch{}
+  if(to===location.pathname+location.search)location.reload();else location.replace(to);return true;
+}
+const ERR={old:'The game has been updated. Reload the page to play with others.',old_room:'That room was opened before the game was updated. Start a new one.',no_room:'No room with that code.',full:'That room already has four snakes.',gone:'You were away too long, so the room let your place go.',busy:'Too many rooms are open. Try again in a minute.',io:'The server could not open a room.'};
 function connect(seatInfo){
   const n=NET={...seatInfo,others:new Map(),names:{},eat:[],path:[],cur:{},seq:0,round:-1,start:0,end:0,off:Date.now()-performance.now(),rtt:1e9,players:[],life:1,lastPath:0,done:new Map(),winner:null,seed:0,events:[],shownEnd:0,since:performance.now(),
     now:()=>performance.now()+n.off,
@@ -783,7 +797,7 @@ function connect(seatInfo){
     }catch(e){if(NET!==n)return;if(typeof e.code=='string'){quit(ERR[e.code]||'The room closed.');return}if(++bad>9){quit('The connection dropped. Check your internet and try again.');return}}
     // waiting alone in quick match: look for a game that has opened up since
     if(n.quick&&!n.start&&n.players.length===1&&performance.now()-n.since>8000){n.since=performance.now();
-      try{const m=await Rooms.as(n,'quick',{name:$('name').value.trim()});if(NET!==n)return;if(!m.stay){connect(m);return}}catch{}}
+      try{const m=await Rooms.as(n,'quick',{name:$('name').value.trim(),v:BUILD});if(NET!==n)return;if(!m.stay){connect(m);return}}catch(e){if(NET===n&&e.code=='old'){quit(ERR.old);return}}}
     const busy=mode=='play'||mode=='count'||mode=='dying'||mode=='over'||mode=='launch';
     await new Promise(r=>setTimeout(r,max(40,(busy&&n.players.length>1?200:800)-(performance.now()-t0))));
   }})();
@@ -868,8 +882,8 @@ function quit(why){
 async function enter(a,body={}){
   wake();const name=$('name').value.trim();try{localStorage.setItem('ouroboros-name',name)}catch{}
   const b=[$('quick'),$('make'),$('join')];b.forEach(x=>x.disabled=true);$('err').hidden=true;
-  try{connect(await Rooms.call(a,{name,...body}))}
-  catch(e){$('err').textContent=ERR[e.code]||'Could not reach the game server. Try again in a moment.';$('err').hidden=false}
+  try{connect(await Rooms.call(a,{name,v:BUILD,...body}))}
+  catch(e){if(e.code=='old'&&await reload(body.room))return;$('err').textContent=ERR[e.code]||'Could not reach the game server. Try again in a moment.';$('err').hidden=false}
   b.forEach(x=>x.disabled=false);
 }
 
@@ -987,7 +1001,7 @@ function drawMap(){                                              // yellow rings
 const INTRO=$('msg').textContent;
 try{$('name').value=localStorage.getItem('ouroboros-name')||''}catch{}
 const clock=t=>floor(t/60)+':'+String(floor(t%60)).padStart(2,'0');
-function menu(title,msg,btn){$('over').hidden=!resume;$('title').textContent=title;$('msg').textContent=msg;$('go').textContent=btn;$('home').hidden=false;$('lobby').hidden=true;$('err').hidden=true;$('menu').hidden=false;$('hud').hidden=$('hop').hidden=$('map').hidden=true;$('toast').style.opacity=0;$('go').focus({preventScroll:true})}
+function menu(title,msg,btn){$('over').hidden=!resume;$('title').textContent=title;$('msg').textContent=msg;$('go').textContent=btn;$('home').hidden=false;$('lobby').hidden=true;$('err').hidden=true;$('menu').hidden=false;$('hud').hidden=$('hop').hidden=$('map').hidden=true;$('toast').style.opacity=0;$('go').focus({preventScroll:true});freshen()}
 function finish(won){
   mode='over';
     if(won){[392,494,587,784,988].forEach((f,i)=>tone(f,f,.4,'triangle',.18,i*.13));resume=0;
@@ -1026,6 +1040,7 @@ addEventListener('keyup',e=>{if(K[e.key])key[K[e.key]]=0});
 ren.domElement.addEventListener('pointerdown',e=>{if($('menu').hidden)touch.set(e.pointerId,e.clientX<innerWidth/2?1:-1)});
 for(const n of['pointerup','pointercancel'])addEventListener(n,e=>touch.delete(e.pointerId));
 addEventListener('blur',()=>{key.l=key.r=0;touch.clear();if(mode=='play'&&!NET)pause()});
+document.addEventListener('visibilitychange',freshen);addEventListener('pageshow',e=>{if(e.persisted)freshen()});
 addEventListener('pagehide',()=>{if(NET)quit()});
 document.addEventListener('contextmenu',e=>{if(e.target.tagName!='INPUT')e.preventDefault()});
 const invited=(/[?&]room=([a-z]{5})\b/i.exec(location.search)||[])[1];
