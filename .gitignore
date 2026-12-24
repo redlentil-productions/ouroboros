@@ -1,0 +1,5 @@
+dist/rooms/
+src/rooms/
+single/
+.DS_Store
+__pycache__/
