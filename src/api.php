@@ -197,12 +197,13 @@ $res = with_room(room_path($in['room'] ?? ''), function (&$room) use ($a, $in, $
         $p = &$room['players'][$me];
         $last = $p['path'] ? end($p['path'])[0] : 0;
         foreach (array_slice(is_array($in['path'] ?? null) ? $in['path'] : [], 0, 60) as $q) {
-            if (!is_array($q) || (count($q) !== 9 && count($q) !== 8)) continue;
+            if (!is_array($q) || count($q) !== 10) continue;
             $ok = true; foreach ($q as $v) if (!is_int($v) && !is_float($v)) $ok = false;
             if (!$ok || $q[0] <= $last || $q[0] > $now + 2000 || $q[0] > $end + 500) continue;
             $q = array_values($q);
             $q[5] = max(0.5, min(9, $q[5]));
-            $q[8] = max(0, min(3, (int) ($q[8] ?? 0)));
+            $q[8] = max(0, min(3, (int) $q[8]));
+            $q[9] = max(1, min(9000, (int) $q[9]));
             $p['path'][] = $q; $p['r'] = $q[5]; $p['g'] = $q[8]; $last = $q[0];
         }
         if (count($p['path']) > KEEP) $p['path'] = array_slice($p['path'], -KEEP);
