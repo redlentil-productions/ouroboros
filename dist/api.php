@@ -203,7 +203,7 @@ $res = with_room(room_path($in['room'] ?? ''), function (&$room) use ($a, $in, $
             $q = array_values($q);
             $q[5] = max(0.5, min(9, $q[5]));
             $q[8] = max(0, min(3, (int) $q[8]));
-            $q[9] = max(1, min(9000, (int) $q[9]));
+            $q[9] = max(1, min(20000, (int) $q[9]));
             $p['path'][] = $q; $p['r'] = $q[5]; $p['g'] = $q[8]; $last = $q[0];
         }
         if (count($p['path']) > KEEP) $p['path'] = array_slice($p['path'], -KEEP);

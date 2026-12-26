@@ -123,6 +123,7 @@ const START_R=.55;                           // snake thickness at the start
 const FIT=1.15;                              // swallows things up to thickness * FIT
 const lengthFor=r=>22*r**1.55;               // body length for a thickness; every bite adds more on top (EARTH_LONG, then `long` in STAGES times its size)
 const EARTH_LONG=62;                         // extra length per unit of thickness gained on Earth: enough to reach right round it by castle size
+const SPACE_LONG=2;                          // once off the Earth, the whole snake is this many times longer than the numbers here and in STAGES say
 const FLARES=6, FLARE_LONG=90;               // the finale: flares to eat before the sun fits, and the length each one adds
 const speedFor=r=>8.5+3.2*r;
 const turnFor=(r,v)=>min(3.2,v/(2.3*r));
@@ -493,7 +494,7 @@ function populate(seed){
 
 /* ---------- snakes ---------- */
 const SKINS=[['#ff5232','#ffc933'],['#2f6fe8','#d8f1ff'],['#8a3fd1','#ff9ad5'],['#2b2733','#ff7a1f']];
-const RINGS=LOW?420:1000,RING_GAP=LOW?.7:.4,SIDES=LOW?8:14,TILT=1.15;       // the mouth tilts forward and up, so the hole is always in view
+const RINGS=LOW?840:2000,RING_GAP=LOW?.7:.4,SIDES=LOW?8:14,TILT=1.15;       // the mouth tilts forward and up, so the hole is always in view
 const ringIx=[];for(let i=0;i<RINGS;i++)for(let j=0;j<SIDES;j++){const a=i*(SIDES+1)+j,b=a+SIDES+1;ringIx.push(a,a+1,b,b,a+1,b+1)}
 const eyeGeo=model([[ball,'#ffffff',0,0,0,.42],[ball,'#22131a',0,.2,.24,.23],[ball,'#ffffff',.08,.4,.32,.07]]);
 const looks=[];
@@ -522,9 +523,9 @@ const arrow=new T.Mesh(model([[cone,'#ffffff',0,0,.6,.55,1.2,.2,PI/2],[box,'#fff
 scene.add(arrow);
 
 const DS=.4;let S,mode='menu';
-const grown=s=>lengthFor(s.r)+s.extra;
+const grown=s=>(lengthFor(s.r)+s.extra)*(s.stage?SPACE_LONG:1);
 function newSnake(slot,n,f,r=START_R,extra=0){
-  const s={extra,flares:0,len:lengthFor(START_R),slot,stage,got:new Set(),look:look(slot),n:n.clone(),f:f.clone(),cf:f.clone(),r,showR:r,L:lengthFor(r)+extra,h:0,hop:-1,wait:0,dist:0,base:0,trail:[],bulges:[],eaten:0,total:max(1,left()),time:0,open:1,scale:1,die:0,cut:1,safe:0,mouth:V(),axis:V(0,1,0),shown:0,pace:1,calm:0,get u(){return upOf(this.n)}};
+  const s={extra,flares:0,len:lengthFor(START_R),slot,stage,got:new Set(),look:look(slot),n:n.clone(),f:f.clone(),cf:f.clone(),r,showR:r,L:grown({r,extra,stage}),h:0,hop:-1,wait:0,dist:0,base:0,trail:[],bulges:[],eaten:0,total:max(1,left()),time:0,open:1,scale:1,die:0,cut:1,safe:0,mouth:V(),axis:V(0,1,0),shown:0,pace:1,calm:0,get u(){return upOf(this.n)}};
   const count=60;s.dist=count*DS;                                   // lay a starting trail behind the head
   for(let i=0;i<=count;i++){const p=n.clone();walkOn(p,f.clone(),-(count-i)*DS);s.trail.push([p,0])}
   return s;
