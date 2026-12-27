@@ -25,6 +25,7 @@ Multiplayer is for up to four snakes, through quick match or a private room with
 - `src/api.php`: rooms, matchmaking and the round clock. Stores one small JSON file per room in `rooms/`, which it creates
 - `src/rooms.js`: the browser's calls to `api.php`
 - `src/app.json`: the card on lentil.red/apps
+- `src/vr.js`, `src/vr.html`: the VR test page at `/vr/` (solo, two views: tabletop and behind the snake). `build.py` adds them to a copy of the game and stops if the lines it hooks into in `src/index.html` have changed
 - `build.py`: builds `dist/` from `src/`
 - `dist/`: the built site. Commit it: it is what visitors get
 - `.htaccess`: serves `dist/` and hides the rest of the repo

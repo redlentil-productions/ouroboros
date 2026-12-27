@@ -40,6 +40,35 @@ for name, text in {'index.html': html, 'style.css': css, 'worlds.js': worlds, 'r
 for name in ('api.php', 'app.json'):
     shutil.copy(src / name, dist / name)
 
+# The VR test page, dist/vr/: the same game, solo, with src/vr.js added. The main page is not touched by it.
+def swap(text, old, new):
+    assert text.count(old) == 1, f'src/index.html has changed; the VR page can no longer find: {old}'
+    return text.replace(old, new)
+
+vr = re.sub(r'<script data-goatcounter.*?</script>\n', '', page, flags=re.S)
+vr = re.sub(r'<!--meta-->.*?<!--/meta-->\n', '<meta name="robots" content="noindex">\n', vr, flags=re.S)
+for old, new in [
+    ('<title>Ouroboros</title>', '<title>Ouroboros in VR (test)</title>'),
+    ('<script src="rooms.js"></script>\n', ''),
+    ('<div id="menu">', (src / 'vr.html').read_text() + '<div id="menu">'),
+    ('<button id="go" class="big">Start slithering</button>', '''<div id="vrpick" class="row"><button id="vrtable" class="big">Tabletop</button><button id="vrride" class="big">Behind the snake</button></div>
+      <fieldset><legend>Start at</legend><label><input type="radio" name="from" value="0" checked>Earth</label><label><input type="radio" name="from" value="1">Orbit</label><label><input type="radio" name="from" value="2">Planets</label><label><input type="radio" name="from" value="3">Giants</label></fieldset>
+      <p id="vrsay" class="small" role="status"></p><button id="go" class="plain">Play the normal way</button>'''),
+    ("const ONLINE=/", "const ONLINE=false&&/"),
+    ('RINGS=LOW?840:2000,RING_GAP=LOW?.7:.4,SIDES=LOW?8:14', 'RINGS=LOW?840:1100,RING_GAP=.6,SIDES=LOW?8:10'),   # a headset has less to draw with
+    ('  ren.render(scene,cam);\n', '  if(VR.on)VR.render(dt);else ren.render(scene,cam);\n'),
+    ("touch.clear();if(mode=='play'&&!NET)pause()});", "touch.clear();if(mode=='play'&&!NET&&!VR.on)pause()});"),
+    ('let last=0;\nfunction frame(t){\n  requestAnimationFrame(frame);if(window.game.hold)return;\n  const dt=min(.1,(t-last)/1000||0);last=t;',
+     (src / 'vr.js').read_text() + 'let last=0;\nfunction frame(t,xr){\n  if(window.game.hold)return;\n  const dt=clamp((t-last)/1000||0,0,.1);last=t;VR.input(dt,xr);'),
+    ('else if(!stale)return;', 'else if(!stale&&!VR.on)return;'),
+    ('window.game={', 'window.game={VR,'),
+    ('requestAnimationFrame(frame);\n}', "if(LOW){const go=t=>{requestAnimationFrame(go);frame(t)};requestAnimationFrame(go)}else ren.setAnimationLoop(frame);\n}"),
+]:
+    vr = swap(vr, old, new)
+vr = vr.replace('__BUILD__', version)
+(dist / 'vr').mkdir(exist_ok=True)
+(dist / 'vr' / 'index.html').write_text(vr)
+
 if '--single' in sys.argv:
     one = page.replace('<script src="rooms.js"></script>', '<script>\n' + rooms + '</script>')
     one = re.sub(r'<script data-goatcounter.*?</script>\n', '', one, flags=re.S)
