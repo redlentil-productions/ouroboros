@@ -449,6 +449,7 @@ const upOf=n=>flat?UP:n;                                                        
 const upAt=(p,o)=>flat?o.copy(UP):o.copy(p).normalize();                         // and at a point in 3D
 const raise=(o,h)=>flat?o.setY(h):o.multiplyScalar(R+h);                         // turn a place into the point h above it
 const rest=()=>flat?0:-.05;                                                      // how high things sit: centred on the disc, or sunk a little into the ground
+const ride=r=>flat?0:r*.85;                                                       // and the middle of a snake this thick
 const settle=o=>flat?o.setY(0):o.normalize();                                    // tidy a place after blending two
 const arc=(a,b)=>flat?Math.hypot(a.x-b.x,a.z-b.z):a.angleTo(b)*R;
 const tangent=(v,n)=>flat?v.setY(0).normalize():v.addScaledVector(n,-v.dot(n)).normalize();
@@ -700,27 +701,27 @@ function flareAt(i,t){
   if(x<F.rise)f.e=1-(1-x/F.rise)**2;else if((x-=F.rise)<F.hold)f.e=1;else if((x-=F.hold)<F.fall)f.e=(1-x/F.fall)**1.5;
   return f;
 }
-function flarePoint(f,s,out){                                    // s runs 0 to 1 along it; it leaves the sun's middle and climbs to the height of the snake
+function flarePoint(f,s,out){                                    // s runs 0 to 1 along it
   const d=6+(f.reach-6)*f.e*(f.loop?sin(PI*s)**.7:s),a=f.a+(f.loop?f.wide*(2*s-1):f.curl*s*s*f.e+.09*s*sin(f.t*3-s*6));
-  return out.set(cos(a)*d,6.5*clamp((d-6)/10,0,1),-sin(a)*d);
+  return out.set(cos(a)*d,0,-sin(a)*d);
 }
 const flareThick=(f,s)=>(f.loop?2.5:3.5*(1-.72*s))*(.35+.65*f.e)*(1+.1*sin(s*17-f.t*11));
 function flareHit(n,h,r,t,known=1e9){                            // `known`: leave out any that had not shown themselves by then
   if(n.length()>FLARES.reach[1]+r+6)return false;
   for(let i=0;i<FLARES.n;i++){const f=flareAt(i,t);if(f.warn||f.e<.06||f.born>known)continue;
-    for(let s=0;s<=1;s+=.04){const p=flarePoint(f,s,X);if(Math.hypot(p.x-n.x,p.y-h-r*.85,p.z-n.z)<(r*.9+flareThick(f,s))*.84)return true}}
+    for(let s=0;s<=1;s+=.04){const p=flarePoint(f,s,X);if(Math.hypot(p.x-n.x,p.y-h,p.z-n.z)<(r*.9+flareThick(f,s))*.84)return true}}
   return false;
 }
 function goDark(){
   mode='dark';S.dark=.001;$('hop').hidden=$('hud').hidden=$('map').hidden=true;key.l=key.r=0;tone(180,40,3,'sine',.3);
 }
 function crashed(){                                              // returns the snake that was hit
-  const r=S.r;raise(tmp2.copy(S.n),S.h+r*.85);
+  const r=S.r;raise(tmp2.copy(S.n),S.h+ride(r));
   for(const o of snakes()){
     if(o===S?S.calm>0:S.safe>0||o.cut<1||o.fresh>0)continue;
     const L=lenOf(o);
     for(let d=o===S?r*5.5:0;d<L;d+=o.showR*.4){
-      const b=thick(o,d,L),h=back(o,d,q);raise(q,h+b*.85);
+      const b=thick(o,d,L),h=back(o,d,q);raise(q,h+ride(b));
       if(q.distanceTo(tmp2)<(r*.95+b)*.84)return o;
     }
   }
@@ -781,14 +782,14 @@ function moveItems(dt){
   }
   if(!NET)items=items.filter(i=>!i.gone);
 }
-const headPos=(s,o)=>raise(o.copy(s.n),s.h+s.showR*.85);
+const headPos=(s,o)=>raise(o.copy(s.n),s.h+ride(s.showR));
 
 /* ---------- multiplayer ----------
    Each browser runs its own snake and sends the path it took. Other snakes are replayed a
    moment behind, which keeps them smooth; you crash into the bodies you can see. */
 const ONLINE=false&&/(^|\.)lentil\.red$|^localhost$|^127\./.test(location.hostname);
 $('mp').hidden=!ONLINE;$('away').hidden=ONLINE;
-const BUILD='96ea50c4';                                              // filled in by build.py
+const BUILD='d0097947';                                              // filled in by build.py
 /* A tab left open since before an update reloads itself, but only from the menu, so no game is ever lost. */
 let checked=-1e9;
 async function freshen(){
@@ -939,7 +940,7 @@ function drawSnake(S){
   head.scale.setScalar(max(.001,r*S.scale));jaw.scale.set(S.open,1,S.open);
   S.axis.set(0,sin(TILT),cos(TILT)).applyQuaternion(head.quaternion);S.mouth.copy(head.position).addScaledVector(S.axis,r*.95);
   // body tube, rebuilt along the path every frame
-  const at=(d,o)=>{const h=back(S,d,o);raise(o,h+thick(S,d,L)*.85)};
+  const at=(d,o)=>{const h=back(S,d,o);raise(o,h+ride(thick(S,d,L)))};
   let k=0;const e=max(.15,r*.3),N=clamp(ceil(L/(r*RING_GAP)),60,RINGS);body.geometry.setDrawRange(0,N*SIDES*6);
   for(let i=0;i<=N;i++){
     const d=max(min(r*.85,L),L*i/N);at(d,c0);at(max(0,d-e),c1);at(min(L,d+e),c2);
@@ -992,7 +993,7 @@ function draw(dt){
   // pointer to the nearest thing that fits, shown when nothing is close
   let bestD=1e9,near=null;if(mode=='play')for(const it of items)if(it.eat===undefined&&it.k.size<=S.r*FIT){const d=arc(it.n,S.n)-(NET&&it.k.goal&&!S.got.has(it.k.label)?5000:0);if(d<bestD){bestD=d;near=it}}
   if(near)bestD=arc(near.n,S.n);arrow.visible=!!near&&bestD>(!NET&&left()<=12?4+r*4:10+r*5);   // it stays on longer for the last few
-  if(arrow.visible){const n=S.n.clone(),f=tangent(near.n.clone().sub(S.n),S.n);walkOn(n,f,r*4+2);pose(arrow,n,f,r*2.4+.8);arrow.scale.setScalar(.7+r*.55)}
+  if(arrow.visible){const n=S.n.clone(),f=tangent(near.n.clone().sub(S.n),S.n);walkOn(n,f,r*4+2);pose(arrow,n,f,r*1.55+.8+ride(r));arrow.scale.setScalar(.7+r*.55)}
   // camera
   if(idle){
     spin+=dt*.12;raise(q.copy(S.n),0);X.crossVectors(S.u,S.f);
@@ -1000,7 +1001,7 @@ function draw(dt){
     cam.position.copy(q).addScaledVector(S.f,cos(a)*9).addScaledVector(X,sin(a)*9).addScaledVector(S.u,5.2);
     camL.copy(q).addScaledVector(S.u,.9).addScaledVector(S.f,-1);
   }else{
-    const far=mode=='over'&&!S.dark,p=raise(q.copy(S.n),S.h*(mode=='launch'?1:.35)),low=flat&&!far,go=low?(S.pace-1)/(STAGES[stage].cruise-1):0;    // on a disc, ride lower to see out across it
+    const far=mode=='over'&&!S.dark,p=raise(q.copy(S.n),S.h*(mode=='launch'?1:.35)+ride(r)-r*.85),low=flat&&!far,go=low?(S.pace-1)/(STAGES[stage].cruise-1):0;    // on a disc, ride lower to see out across it
     if(S.dark>1){                                                  // come round to face the snake as the light goes
       X.crossVectors(S.u,S.f);camP.copy(p).addScaledVector(S.f,8.5*r).addScaledVector(X,1.6*r).addScaledVector(S.u,4.2*r);camL.copy(p).addScaledVector(S.u,1.9*r);
       cam.position.lerp(camP,min(1,dt*1.6));look2.lerp(camL,min(1,dt*2.5));
@@ -1198,7 +1199,7 @@ function place(dt){
   else if(!flat)F.applyQuaternion(qa.setFromUnitVectors(N0,U));
   tangent(F,S.n);N0.copy(U);C.lerp(S.f,min(1,dt*2));tangent(C,S.n);k+=(want-k)*min(1,dt*1.5);snap=false;
   const tilt=v.tilt(flat),fwd=o.view=='table'?F:C;
-  raise(P.copy(S.n),S.h*(mode=='launch'?.55:0));
+  raise(P.copy(S.n),S.h*(mode=='launch'?.55:0)+ride(r)-r*.85);
   const near=.6+.4*o.zoom.ride;
   if(v.back)P.addScaledVector(U,v.up(r)*near).addScaledVector(C,-v.back(r)*near);
   a.set(0,cos(tilt),sin(tilt)).applyAxisAngle(UP,yaw);A.set(0,sin(tilt),-cos(tilt)).applyAxisAngle(UP,yaw);

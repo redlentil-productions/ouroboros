@@ -65,7 +65,7 @@ function place(dt){
   else if(!flat)F.applyQuaternion(qa.setFromUnitVectors(N0,U));
   tangent(F,S.n);N0.copy(U);C.lerp(S.f,min(1,dt*2));tangent(C,S.n);k+=(want-k)*min(1,dt*1.5);snap=false;
   const tilt=v.tilt(flat),fwd=o.view=='table'?F:C;
-  raise(P.copy(S.n),S.h*(mode=='launch'?.55:0));
+  raise(P.copy(S.n),S.h*(mode=='launch'?.55:0)+ride(r)-r*.85);
   const near=.6+.4*o.zoom.ride;
   if(v.back)P.addScaledVector(U,v.up(r)*near).addScaledVector(C,-v.back(r)*near);
   a.set(0,cos(tilt),sin(tilt)).applyAxisAngle(UP,yaw);A.set(0,sin(tilt),-cos(tilt)).applyAxisAngle(UP,yaw);
