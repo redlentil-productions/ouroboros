@@ -21,6 +21,16 @@ On the discs the snake speeds up when it is heading into empty space and slows d
 
 Multiplayer is for up to four snakes, through quick match or a private room with a five-letter code. Browsers without WebGL get a simpler 2D-canvas renderer; add `?simple` to the address to force it.
 
+## Skipping to a level
+
+For testing, type one of these into the room code box and press Join. It starts a solo game there; times from a skipped game are not saved as your fastest.
+
+- `lvl-1`: Earth
+- `lvl-2`: Orbit
+- `lvl-3`: the inner solar system
+- `lvl-4`: the outer solar system
+- `lvl-5`: the sun and its flares, at full length
+
 ## Files
 
 - `src/index.html`: the game (page, styles and script)

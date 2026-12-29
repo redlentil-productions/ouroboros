@@ -1066,8 +1066,8 @@ function menu(title,msg,btn){$('over').hidden=!resume;$('title').textContent=tit
 function finish(won){
   mode='over';finale=null;
     if(won){[392,494,587,784,988].forEach((f,i)=>tone(f,f,.4,'triangle',.18,i*.13));resume=0;
-      let b=0;try{b=+localStorage.getItem('ouroboros-sun')||0;if(!b||tour.time<b)localStorage.setItem('ouroboros-sun',tour.time)}catch{}
-      menu('You ate the sun!','From apples to the sun in '+clock(tour.time)+', and '+tour.eaten+' things swallowed. It’s very dark now.'+(b&&tour.time<b?' That’s your fastest yet.':b?' Your fastest is '+clock(b)+'.':''),'Turn the lights back on')}
+      let b=0;if(!tour.skipped)try{b=+localStorage.getItem('ouroboros-sun')||0;if(!b||tour.time<b)localStorage.setItem('ouroboros-sun',tour.time)}catch{}
+      menu('You ate the sun!',(tour.skipped?'You skipped ahead, so this time doesn’t count: ':'From apples to the sun in ')+clock(tour.time)+', and '+tour.eaten+' things swallowed. It’s very dark now.'+(b&&tour.time<b?' That’s your fastest yet.':b?' Your fastest is '+clock(b)+'.':''),'Turn the lights back on')}
     else{resume=stage;finale=S.sunUp?{extra:S.extra,eaten:S.eaten}:null;menu(BURNT[S.how]||'You ate yourself!',finale?'The sun is still there, and you were '+lengthText(S.L)+' long.':stage?'You got as far as '+['','the satellites','the inner planets','the giants'][stage]+', '+lengthText(S.L)+' long.':'You were '+lengthText(S.L)+' long. Space is waiting.'
       ,finale?'Try the sun again':stage?'Try '+['','the satellites','the planets','the giants'][stage]+' again':'Try again')}
 }
@@ -1084,17 +1084,23 @@ function wake(){try{ac=ac||new(window.AudioContext||webkitAudioContext)();ac.res
 function start(){
   wake();
   if(mode=='paused')mode='play';
-  else{if(!resume)tour.time=tour.eaten=0;orbitT=0;setStage(resume);$('veil').style.opacity=0;populate();
+  else{if(!resume){tour.time=tour.eaten=0;tour.skipped=false}orbitT=0;setStage(resume);$('veil').style.opacity=0;populate();
     S=newSnake(0,...startAt(0),STAGES[stage].start);mode='play';camReady=false;toast(stage?STAGES[stage].title:'Find something small',2);
     if(resume===3&&finale)encore();finale=null}
   hideMenu();
+}
+/* For testing: lvl-1 to lvl-4 in the room code box start at that level, lvl-5 at the sun, as long as if everything before it had been eaten. */
+function skipTo(l){
+  const {kinds,long}=STAGES[3],sum=f=>kinds.reduce((t,k)=>t+f(k),0);
+  mode='menu';resume=min(l,4)-1;finale=l===5?{extra:sum(k=>k.n*k.size*long),eaten:sum(k=>k.n)}:null;
+  tour.time=tour.eaten=0;tour.skipped=true;$('code').value='';$('code').blur();start();
 }
 function pause(){
   if(NET){if($('menu').hidden)quit();return}
   if(mode=='play'){mode='paused';menu('Paused','Next up: '+(S.sunUp?'dodge the flares and swallow the sun':'clear '+['the Earth','the satellites and spacecraft','the inner solar system','the outer solar system'][stage]+', '+left()+' left')+'.','Keep slithering')}else if(mode=='paused')start()}
 $('go').onclick=start;$('over').onclick=()=>{resume=0;start()};$('pause').onclick=e=>{e.currentTarget.blur();pause()};
 $('quick').onclick=()=>enter('quick');$('make').onclick=()=>enter('create');
-$('join').onclick=()=>{const c=$('code').value.trim().toUpperCase();if(/^[A-Z]{5}$/.test(c))enter('join',{room:c});else{$('err').textContent='Room codes are five letters.';$('err').hidden=false}};
+$('join').onclick=()=>{const c=$('code').value.trim().toUpperCase(),lvl=/^LVL\W?(\d)$/.exec(c);if(lvl&&lvl[1]>=1&&lvl[1]<=5)skipTo(+lvl[1]);else if(/^[A-Z]{5}$/.test(c))enter('join',{room:c});else{$('err').textContent=lvl?'Levels go from lvl-1 to lvl-5.':'Room codes are five letters.';$('err').hidden=false}};
 $('code').onkeydown=e=>{if(e.key=='Enter')$('join').click()};
 $('begin').onclick=()=>{wake();const n=NET;if(n)Rooms.as(n,'start',{round:n.round,cur:n.cur,seq:n.seq}).catch(()=>{})};
 $('leave').onclick=()=>quit();
