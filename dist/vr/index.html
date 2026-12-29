@@ -406,17 +406,18 @@ const STAGES=[
     body3('neptune','Neptune',3.6,.35,O.neptune),body3('uranus','Uranus',3.8,.4,O.uranus,[[hoop,'#d5f5f5',0,3.8,0,5.4,5.4,2,.25,0,0]]),
     body3('saturn','Saturn',5,.5,O.saturn),body3('jupiter','Jupiter',6,.5,O.jupiter)]}
 ];
-STAGES.slice(1).forEach(s=>s.kinds.forEach(k=>k.geo=model(k.geo)));
+// Models stand on the ground, but on a disc everything is centred on the plane of the orbits: its first part is moved to the middle.
+STAGES.slice(1).forEach(s=>s.kinds.forEach(k=>{const y=k.geo[0][3];k.geo=model(k.geo);if(s.flat)k.geo.translate(0,-y,0)}));
 for(const [i,ids,wide] of [[2,['mercury','venus','earth','mars'],.12],[3,['jupiter','saturn','uranus','neptune'],.35]])STAGES[i].lines=[...ids.map(p=>[O[p].r,wide,.5,'#7f9be8']),[STAGES[i].edge,wide*3,.6,'#ffcf3f']];
 let NET=null,stage=0,resume=0,finale=null,lamp=1,night=0,orbitT=0;const tour={time:0,eaten:0};
 const left=()=>items.filter(i=>i.eat===undefined&&!i.sun).length;          // solo: a level is done when this reaches 0
 const goals=()=>STAGES[stage].kinds.filter(k=>k.goal).sort((a,b)=>a.size-b.size);
 const dots=(n,r,size,op,att)=>{const p=new Float32Array(n*3);for(let i=0;i<n;i++){const v=V(random()-.5,random()-.5,random()-.5).normalize();v.multiplyScalar(r).toArray(p,i*3)}const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));const m=new T.Points(g,new T.PointsMaterial({color:'#fff',size,sizeAttenuation:att,transparent:true,opacity:op,fog:false,depthWrite:false}));m.visible=false;m.frustumCulled=false;scene.add(m);return m};
 const stars=dots(LOW?260:900,1100,2.2,1,false),dust=dots(LOW?160:900,1,.16,.55,true);
-const sunGeo=model([[orb1,PAINT.sun,0,SUN_SIZE,0,SUN_SIZE]]),sunMat=new T.MeshBasicMaterial({vertexColors:true,fog:false});
+const sunGeo=model([[orb1,PAINT.sun,0,0,0,SUN_SIZE]]),sunMat=new T.MeshBasicMaterial({vertexColors:true,fog:false});
 const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),a=g.createRadialGradient(64,64,10,64,64,64);a.addColorStop(0,'rgba(255,225,130,1)');a.addColorStop(.35,'rgba(255,170,50,.45)');a.addColorStop(1,'rgba(255,120,20,0)');g.fillStyle=a;g.fillRect(0,0,128,128);return new T.CanvasTexture(c)})();
 const glowMat=new T.SpriteMaterial({map:glowTex,transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false});
-function newSun(){const m=new T.Mesh(sunGeo,sunMat),h=new T.Sprite(glowMat);h.position.y=SUN_SIZE;h.scale.setScalar(SUN_SIZE*5);m.add(h);m.userData.item=SUN_SIZE;m.userData.sun=true;return m}
+function newSun(){const m=new T.Mesh(sunGeo,sunMat),h=new T.Sprite(glowMat);h.scale.setScalar(SUN_SIZE*5);m.add(h);m.userData.item=SUN_SIZE;m.userData.sun=true;return m}
 const core=new T.Mesh(model([[orb1,PAINT.earth,0,0,0,1]]),mat);core.visible=false;scene.add(core);
 /* the discs: a faint sheet, the asteroid belts and the orbits */
 const paper=(geo,color,opacity,map)=>{const m=new T.Mesh(geo,new T.MeshBasicMaterial({color,opacity,map,transparent:true,depthWrite:false,side:T.DoubleSide,fog:false}));m.rotation.x=-PI/2;m.userData={art:true,opacity};return m};
@@ -425,7 +426,7 @@ const sheets=STAGES.map(s=>{
   const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),a=x.createRadialGradient(128,128,4,128,128,128);
   a.addColorStop(0,'rgba(255,196,92,.75)');a.addColorStop(.16,'rgba(190,120,150,.42)');a.addColorStop(.5,'rgba(80,90,190,.3)');a.addColorStop(1,'rgba(50,70,170,.22)');x.fillStyle=a;x.fillRect(0,0,256,256);
   const all=[paper(new T.CircleGeometry(s.edge,128),'#ffffff',.55,new T.CanvasTexture(c)),...s.bands.map(b=>paper(new T.RingGeometry(b[0],b[1],160),'#d9b98f',b[2])),...s.lines.map(l=>paper(new T.RingGeometry(l[0]-l[1],l[0]+l[1],256),l[3],l[2]))];
-  all.forEach((m,i)=>{m.position.y=-.12+i*.01;m.renderOrder=-20+i;g.add(m)});return g});
+  all.forEach((m,i)=>{m.position.y=(i-all.length)*.01;m.renderOrder=-20+i;g.add(m)});return g});
 const halo=LOW?null:paper(new T.RingGeometry(8,13.6,96),'#e9d3a0',.3);if(halo){halo.visible=false;scene.add(halo)}     // the glow of Saturn's rings, fading as they are eaten
 const DUST=130;let dustAt=null;
 function setStage(i){
@@ -447,6 +448,7 @@ const UP=V(0,1,0);
 const upOf=n=>flat?UP:n;                                                         // which way is up at a place
 const upAt=(p,o)=>flat?o.copy(UP):o.copy(p).normalize();                         // and at a point in 3D
 const raise=(o,h)=>flat?o.setY(h):o.multiplyScalar(R+h);                         // turn a place into the point h above it
+const rest=()=>flat?0:-.05;                                                      // how high things sit: centred on the disc, or sunk a little into the ground
 const settle=o=>flat?o.setY(0):o.normalize();                                    // tidy a place after blending two
 const arc=(a,b)=>flat?Math.hypot(a.x-b.x,a.z-b.z):a.angleTo(b)*R;
 const tangent=(v,n)=>flat?v.setY(0).normalize():v.addScaledVector(n,-v.dot(n)).normalize();
@@ -472,7 +474,7 @@ function populate(seed){
   rng=seed?seeded(seed+stage*7919):random;
   items.forEach(i=>scene.remove(i.mesh));items=[];
   if(flat){
-    const add=(k,orb,mesh)=>{const n=orbAt(orb,orbitClock(),V()),it={k,id:items.length,n,f:anyTangent(n),mesh,orb,t:0,shake:0};mesh.userData.item=k.size;pose(mesh,n,it.f,-.05);scene.add(mesh);items.push(it);return it};
+    const add=(k,orb,mesh)=>{const n=orbAt(orb,orbitClock(),V()),it={k,id:items.length,n,f:anyTangent(n),mesh,orb,t:0,shake:0};mesh.userData.item=k.size;pose(mesh,n,it.f,rest());scene.add(mesh);items.push(it);return it};
     for(const k of STAGES[stage].kinds)for(let i=0;i<k.n;i++){
       let o,tries=0;do{o=k.orb(i,!!seed);orbAt(o,orbitClock(),q)}while(o.band&&tries++<80&&items.some(p=>p.orb.band===o.band&&arc(p.n,q)<(p.k.size+k.size)*1.1+.25));
       const mesh=new T.Mesh(k.geo,mat);mesh.castShadow=mesh.receiveShadow=true;add(k,o,mesh);
@@ -698,9 +700,9 @@ function flareAt(i,t){
   if(x<F.rise)f.e=1-(1-x/F.rise)**2;else if((x-=F.rise)<F.hold)f.e=1;else if((x-=F.hold)<F.fall)f.e=(1-x/F.fall)**1.5;
   return f;
 }
-function flarePoint(f,s,out){                                    // s runs 0 to 1 along it
+function flarePoint(f,s,out){                                    // s runs 0 to 1 along it; it leaves the sun's middle and climbs to the height of the snake
   const d=6+(f.reach-6)*f.e*(f.loop?sin(PI*s)**.7:s),a=f.a+(f.loop?f.wide*(2*s-1):f.curl*s*s*f.e+.09*s*sin(f.t*3-s*6));
-  return out.set(cos(a)*d,6.5,-sin(a)*d);
+  return out.set(cos(a)*d,6.5*clamp((d-6)/10,0,1),-sin(a)*d);
 }
 const flareThick=(f,s)=>(f.loop?2.5:3.5*(1-.72*s))*(.35+.65*f.e)*(1+.1*sin(s*17-f.t*11));
 function flareHit(n,h,r,t,known=1e9){                            // `known`: leave out any that had not shown themselves by then
@@ -734,14 +736,14 @@ function moveItems(dt){
   for(const it of items){
     const m=it.mesh;
     if(it.orb&&it.eat===undefined||it.out&&it.orb){                 // round the sun, or round a planet
-      orbAt(it.orb,t,it.n);if(it.k.comet){it.f.copy(it.n).negate().normalize();pose(m,it.n,it.f,-.05)}else raise(m.position.copy(it.n),-.05)}
+      orbAt(it.orb,t,it.n);if(it.k.comet){it.f.copy(it.n).negate().normalize();pose(m,it.n,it.f,rest())}else raise(m.position.copy(it.n),rest())}
     if(it.owner!==undefined){                                        // a castle for each snake in the race, and no more
       const home=NET&&NET.players.some(p=>p.s===it.owner);
       if(!home&&!it.vacant){it.vacant=true;it.eat=1;it.out=true;m.visible=false}
       if(home&&it.vacant){it.vacant=false;it.back=-1}
       if(it.vacant)continue}
     if(it.out){                                                     // match only: it grows back
-      if(now>it.back&&!snakes().some(s=>arc(s.n,it.n)<it.k.size+s.r*4)){it.out=false;it.eat=undefined;m.visible=true;it.grow=0;pose(m,it.n,it.f,-.05)}
+      if(now>it.back&&!snakes().some(s=>arc(s.n,it.n)<it.k.size+s.r*4)){it.out=false;it.eat=undefined;m.visible=true;it.grow=0;pose(m,it.n,it.f,rest())}
       else continue;
     }
     if(it.eat!==undefined){                                         // flip up and drop down the hole
@@ -775,7 +777,7 @@ function moveItems(dt){
       pose(m,it.n,it.f,bob);
     }
     if(stage&&!it.k.walk&&!it.k.comet&&it.shake<=0)m.rotateY(dt*(it.k.size>3?.12:.35));
-    if(it.shake>0){it.shake-=dt;pose(m,it.n,it.f,-.05);m.rotateZ(sin(it.shake*40)*.1*max(0,it.shake))}
+    if(it.shake>0){it.shake-=dt;pose(m,it.n,it.f,rest());m.rotateZ(sin(it.shake*40)*.1*max(0,it.shake))}
   }
   if(!NET)items=items.filter(i=>!i.gone);
 }
@@ -786,7 +788,7 @@ const headPos=(s,o)=>raise(o.copy(s.n),s.h+s.showR*.85);
    moment behind, which keeps them smooth; you crash into the bodies you can see. */
 const ONLINE=false&&/(^|\.)lentil\.red$|^localhost$|^127\./.test(location.hostname);
 $('mp').hidden=!ONLINE;$('away').hidden=ONLINE;
-const BUILD='0f9dbd2b';                                              // filled in by build.py
+const BUILD='96ea50c4';                                              // filled in by build.py
 /* A tab left open since before an update reloads itself, but only from the menu, so no game is ever lost. */
 let checked=-1e9;
 async function freshen(){
@@ -1028,7 +1030,7 @@ function draw(dt){
   const reach=flat?STAGES[stage].fog[1]*.8:R*1.25+r*8,moons=45+14*r;
   const G=stage&&mode=='play'?items.filter(i=>i.k.label&&i.eat===undefined&&!S.got.has(i.k.label)&&(i.k.goal||arc(i.n,S.n)<moons)).sort((a,b)=>!!b.k.goal-!!a.k.goal):[];
   far.forEach((b,i)=>{const it=G[i];let on=!!it;
-    if(on){raise(q.copy(it.n),it.k.size*2.25);on=q.distanceTo(cam.position)<reach;q.project(cam);on=on&&q.z<1&&abs(q.x)<1&&abs(q.y)<1;
+    if(on){raise(q.copy(it.n),it.k.size*(flat?1.25:2.25));on=q.distanceTo(cam.position)<reach;q.project(cam);on=on&&q.z<1&&abs(q.x)<1&&abs(q.y)<1;
       if(on){if(b.textContent!==it.k.label)b.textContent=it.k.label;b.style.transform='translate('+(q.x*.5+.5)*innerWidth+'px,'+(.5-q.y*.5)*innerHeight+'px) translate(-50%,-100%)'}}
     b.hidden=!on});
   if(NET&&(hudT-=dt)<0){hudT=.25;if(!$('hud').hidden)hud();if(!$('lobby').hidden)lobby()}
@@ -1040,7 +1042,7 @@ function backdrop(){                                             // stars stay i
   const p=dust.geometry.attributes.position,a=p.array,x=S.n.x,z=S.n.z,W=2*DUST;
   for(let i=0;i<a.length;i+=3){a[i]=x+((a[i]-x+DUST)%W+W)%W-DUST;a[i+2]=z+((a[i+2]-z+DUST)%W+W)%W-DUST}p.needsUpdate=true;
   for(const m of sheets[stage].children)m.material.opacity=m.userData.opacity*lamp;
-  if(halo){const ice=items.filter(i=>i.k.ring&&i.eat===undefined).length/66;halo.visible=stage===3&&ice>0;if(halo.visible){orbAt(O.saturn,orbitClock(),halo.position).setY(.45);halo.material.opacity=.34*ice*lamp}}
+  if(halo){const ice=items.filter(i=>i.k.ring&&i.eat===undefined).length/66;halo.visible=stage===3&&ice>0;if(halo.visible){orbAt(O.saturn,orbitClock(),halo.position).setY(0);halo.material.opacity=.34*ice*lamp}}
 }
 const TINT={Mercury:'#a9a09a',Venus:'#f0d59a',Earth:'#4f9bf0',Mars:'#e87048',Jupiter:'#e0b184',Saturn:'#f0d9a0',Uranus:'#a4e6e6',Neptune:'#5c86ff'};
 function drawMap(){                                              // yellow rings mark what fits; the pale band is the asteroid belt
