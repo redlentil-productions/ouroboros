@@ -1230,7 +1230,7 @@ function place(dt){
   // signs stay put in front of you
   if(byLook()){const d=facing()-signYaw;signYaw+=Math.atan2(sin(d),cos(d))*min(1,dt*2.2)}else signYaw=yaw;      // or drift round after you, when you steer by looking
   const at=(s,x,y,z)=>{s.mesh.position.set(x,y,z).applyAxisAngle(UP,signYaw).add(home);s.mesh.quaternion.setFromAxisAngle(UP,signYaw);if(x)s.mesh.rotateY(-Math.atan2(x,-z))};
-  if(o.view=='table'){at(info,0,.26,-1.75);at(chart,-1.15,.05,-1.5)}else{at(info,0,.62,-2.3);at(chart,-1.15,.3,-2)}
+  if(o.view=='table'){at(info,0,0,-1.75);at(chart,-1.1,-.12,-1.5)}else{at(info,0,.01,-2.3);at(chart,-1.2,-.08,-2)}
   info.mesh.scale.setScalar(o.view=='table'?1.3:1.5);at(card,0,-.02,-1.5);
   dome.position.copy(head.p);mask.position.copy(head.p);mask.quaternion.copy(head.q);
 }
