@@ -84,7 +84,7 @@ body.vr:not(.ride) #vrnext{display:block}
 #card fieldset input{width:20px;height:20px;margin:0;accent-color:var(--coral)}
 #vrpick .big{flex:1 1 200px;font-size:21px;padding:12px 14px}
 </style>
-<div id="vrbar"><button id="vrswap" class="alt">Swap view</button><button id="vrnext" class="alt">Next steering</button><button id="vrout" class="alt">Leave preview</button></div>
+<div id="vrbar"><button id="vrswap" class="alt">Swap view</button><button id="vrnext" class="alt">Change steering</button><button id="vrout" class="alt">Leave preview</button></div>
 <div id="menu">
   <h1 id="title">Ouroboros</h1>
   <div id="card">
@@ -1145,10 +1145,8 @@ const VIEW={
 };
 /* Ways to steer on the tabletop; A flips through them. `lock`: the table turns so that the snake always heads away from you. */
 const STEERS=[
-  {name:'Stick turns left and right',how:'stick',lock:true,say:'Stick: turn the snake left or right'},
-  {name:'Turn your head to turn',how:'head',lock:true,say:'Turn your head left or right to turn the snake'},
-  {name:'Goes where you look',how:'look',say:'The snake follows the ring. Move it by looking'},
-  {name:'Point the stick where to go',how:'point',say:'Point the stick where the snake should go'}
+  {name:'Turn your head to turn',how:'head',lock:true,say:'Turn your head to turn the snake, or use the stick'},
+  {name:'Goes where you look',how:'look',say:'The snake follows the ring. Move it by looking'}
 ];
 const o={on:false,view:'table',steer:0,zoom:{table:1,ride:1},preview:false};
 let session=null,home=null,yaw=0,signYaw=0,spun=0,k=0,snap=true,black=0,blur_=0,said='',menuSaid='',wasStage=-1;
@@ -1183,7 +1181,7 @@ function signs(){
     g.fillStyle='#3a1420';g.font='700 36px Nunito,sans-serif';wrap(g,$('msg').textContent,512,176,900,46);
     box_(g,152,350,720,84,30,'#ff5a3c');g.fillStyle='#fff';g.font="42px 'Titan One',sans-serif";g.fillText('Trigger: '+$('go').textContent,512,407);
     g.fillStyle='#3a1420';g.font='700 33px Nunito,sans-serif';
-    [byLook()?'Look where you want to go. Stick: turn the view':STEERS[o.steer].say,o.view=='ride'?'Trigger or A: hop     X: pause':'Trigger: hop     X: pause     A: next steering ('+(o.steer+1)+' of '+STEERS.length+')','B or Y: swap between tabletop and behind the snake',byLook()?'Hold grip: look around without steering. Add the stick: size':'Hold grip and push the stick up or down: change the size','Click the stick: put everything back in front of you'].forEach((s,i)=>g.fillText(s,512,482+i*50));
+    [byLook()?'Look where you want to go. Stick: turn the view':STEERS[o.steer].say,o.view=='ride'?'Trigger or A: hop     X: pause':'Trigger: hop     X: pause     A: change steering','B or Y: swap between tabletop and behind the snake',byLook()?'Hold grip: look around without steering. Add the stick: size':'Hold grip and push the stick up or down: change the size','Click the stick: put everything back in front of you'].forEach((s,i)=>g.fillText(s,512,482+i*50));
     card.tex.needsUpdate=true;return}
   const say=[$('count').textContent,$('len').textContent,t,$('goals').textContent,[...$('goals').children].map(e=>e.className).join(),$('bar').firstChild.style.width].join('|');if(say===said)return;said=say;
   const g=info.g;g.clearRect(0,0,1024,300);g.textAlign='center';g.lineJoin='round';
@@ -1267,18 +1265,17 @@ function aim(){                                                  // the spot on 
   if(t<=0||t>k*9)return false;spot.addScaledVector(ray,t);return true;
 }
 function steer(x,y,grip,dt){
-  const push=Math.hypot(x,y);
+  spun=0;
   if(grip){if(abs(y)>.25)o.zoom[o.view]=clamp(o.zoom[o.view]*exp(y*dt*1.1),.4,2.5);key.l=key.r=0;return}
   if(!session)return;
-  let turn=0;spun=0;
+  let turn=0;
   if(byLook()){
     if(mode!='play'){key.l=key.r=0;return}
     if(abs(x)>.2){spun=x;F.applyAxisAngle(U,-x*1.5*dt)}            // the stick turns the room, for when you cannot turn any further yourself
     const t=facing()-yaw;a.copy(F).applyAxisAngle(U,t);b.crossVectors(S.f,a);const off=Math.atan2(b.dot(U),S.f.dot(a));turn=abs(off)<.04?0:clamp(off*2.5,-1,1);
   }else{
     const how=STEERS[o.steer].how,toward=()=>{b.crossVectors(S.f,a);return clamp(Math.atan2(b.dot(U),S.f.dot(a))*2.5,-1,1)};
-    if(how=='point'){if(push>.3){a.crossVectors(F,U).multiplyScalar(x).addScaledVector(F,-y).normalize();turn=toward()}}
-    else if(abs(x)>.15)turn=-x;                                    // the stick always turns it, whatever else does
+    if(abs(x)>.15){turn=-x;if(STEERS[o.steer].lock&&mode=='play')spun=x}                                    // the stick always turns it, whatever else does
     else if(how=='head'){const t=aside();turn=Math.sign(t)*clamp((abs(t)-.09)/.45,0,1)}   // straight on within 5 degrees, hardest at 30
     else if(how=='look'){
       if(aim()){a.copy(spot).sub(raise(c.copy(S.n),0));a.addScaledVector(U,-a.dot(U));if(a.length()/k>.07)turn=toward()}   // looking right at its head: straight on
@@ -1287,7 +1284,7 @@ function steer(x,y,grip,dt){
   }
   key.l=max(0,turn);key.r=max(0,-turn);
 }
-function next(){o.steer=(o.steer+1)%STEERS.length;black=1;snap=true;toast('Steering '+(o.steer+1)+' of '+STEERS.length+': '+STEERS[o.steer].name,3)}
+function next(){o.steer=(o.steer+1)%STEERS.length;black=1;snap=true;toast('Steering: '+STEERS[o.steer].name,3)}
 function swap(){o.view=o.view=='table'?'ride':'table';black=1;snap=true;if(session)yaw=signYaw=facing();document.body.classList.toggle('ride',o.view=='ride')}
 
 /* ---------- every frame ---------- */
@@ -1304,7 +1301,8 @@ o.render=dt=>{
   if(ring.visible){ring.quaternion.copy(rig.quaternion).invert().multiply(qa.setFromUnitVectors(a.set(0,0,1),flat?UP:b.copy(spot).normalize()));ring.position.copy(rig.worldToLocal(spot))}
 
   const v=VIEW[o.view],turning=byLook()?abs(spun)*1.2+was.angleTo(C)/max(dt,.004)*.25:was.angleTo(C)/max(dt,.004);
-  blur_+=((v.sick&&mode!='menu'?clamp(.25+turning*.9+(mode=='launch'?1:0),0,.96):0)-blur_)*min(1,dt*4);
+  const dark=v.sick?mode=='menu'?0:.25+turning*.9+(mode=='launch'?1:0):spun?.25+abs(spun)*1.08:0;   // on the tabletop, only while the stick spins the table; never for turning your head
+  blur_+=(min(dark,.96)-blur_)*min(1,dt*4);
   black=max(0,black-dt*2.5);maskMat.uniforms.near.value=blur_;
   const veil=+$('veil').style.opacity||0;o.veil=(o.veil||0)+(veil-(o.veil||0))*min(1,dt*7);maskMat.uniforms.black.value=max(black,o.veil);
   if(!session){eye.position.copy(head.p);eye.quaternion.copy(head.q.setFromAxisAngle(X.set(1,0,0),o.view=='table'?-.34:-.2));eye.aspect=innerWidth/innerHeight;eye.fov=eye.aspect<1?85:65;eye.updateProjectionMatrix()}
@@ -1342,7 +1340,7 @@ real.then(yes=>{
   for(const [id,view] of [['vrtable','table'],['vrride','ride']]){$(id).disabled=LOW;$(id).onclick=()=>{if(yes)go(view);else begin(view)}}
 });
 $('vrswap').onclick=e=>{e.currentTarget.blur();swap()};$('vrnext').onclick=e=>{e.currentTarget.blur();next()};$('vrout').onclick=e=>{e.currentTarget.blur();o.leave()};
-o.swap=swap;o.next=next;o.STEERS=STEERS;o.facing=facing;o.rig=rig;o.eye=eye;o.info=()=>({k,home,head,veil:o.veil,session:!!session});
+o.swap=swap;o.next=next;o.STEERS=STEERS;o.facing=facing;o.rig=rig;o.eye=eye;o.info=()=>({k,home,head,veil:o.veil,dark:blur_,session:!!session});
 return o;
 })();
 let last=0;
