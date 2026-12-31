@@ -1143,17 +1143,18 @@ const VIEW={
   table:{tilt:s=>s?.3:.5,size:r=>flat?30+13*r:22+13*r,ahead:.95,down:.5,sick:0},      // a globe or a table in front of you
   ride:{tilt:()=>0,size:r=>.9+1.1*r,back:r=>4.4+5.4*r,up:r=>2+4.1*r,sick:1}             // just behind the snake
 };
-/* Where the eye sits behind the snake; A flips through them. `up` and `back` are in world units, from the snake's head.
-   gaze: straight behind the head as you look, so it moves with your head and never after it. trail: slides along the path the head took. */
+/* Ways to follow the snake, all from the height and distance in VIEW.ride; A flips through them.
+   swing: comes round behind the snake at `rate`. gaze: always behind it as you look, so it moves with your head and never after it.
+   trail: slides along the path the head took. */
 const CAMS=[
-  {name:'Right behind the head',how:'gaze',up:r=>.35+2.7*r,back:r=>1+3.7*r},
-  {name:'Following the body',how:'trail',up:r=>.35+2.7*r,back:r=>1.2+4.6*r},
-  {name:'On the head',how:'gaze',up:r=>2.75*r,back:r=>.9*r,hops:true},
-  {name:'High up, swings round after you',how:'swing',up:VIEW.ride.up,back:VIEW.ride.back}
+  {name:'Swings round after you',how:'swing',rate:2.6},
+  {name:'No swing',how:'gaze',rate:2.6},
+  {name:'Quicker swing',how:'swing',rate:5.2},
+  {name:'Follows the body',how:'trail',rate:2.6}
 ];
 const o={on:false,view:'table',cam:0,zoom:{table:1,ride:1},preview:false};
 let session=null,home=null,yaw=0,signYaw=0,spun=0,orbit=0,free=0,k=0,snap=true,black=0,blur_=0,said='',menuSaid='',wasStage=-1;
-const head={p:V(0,1.6,0),q:new T.Quaternion()},F=V(0,0,1),C=V(0,0,1),N0=V(0,1,0),P=V(),U=V(),A=V(),a=V(),b=V(),c=V(),up=V(),G=V(),dir=V(),m4=new T.Matrix4(),qa=new T.Quaternion(),qb=new T.Quaternion();
+const head={p:V(0,1.6,0),q:new T.Quaternion()},F=V(0,0,1),C=V(0,0,1),N0=V(0,1,0),P=V(),U=V(),A=V(),a=V(),b=V(),c=V(),G=V(),dir=V(),m4=new T.Matrix4(),qa=new T.Quaternion(),qb=new T.Quaternion();
 
 /* sky, and a mask for fades and for narrowing the view while you turn */
 const shade=(vars,frag,more)=>new T.ShaderMaterial({uniforms:vars,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 d;'+frag,side:T.BackSide,depthTest:false,depthWrite:false,fog:false,...more});
@@ -1210,21 +1211,20 @@ function place(dt){
   if(snap)orbit=free=0;
   if(snap){F.copy(S.f);C.copy(S.f);k=want}
   else if(!flat)F.applyQuaternion(qa.setFromUnitVectors(N0,U));
-  tangent(F,S.n);N0.copy(U);C.lerp(S.f,min(1,dt*(byLook()?2.6:2)));tangent(C,S.n);k+=(want-k)*min(1,dt*1.5);snap=false;
+  tangent(F,S.n);N0.copy(U);C.lerp(S.f,min(1,dt*(byLook()?CAMS[o.cam].rate:2)));tangent(C,S.n);k+=(want-k)*min(1,dt*1.5);snap=false;
   const tilt=v.tilt(flat),fwd=o.view=='table'||byLook()?F:C;
-  const cm=CAMS[o.cam],low=ride(r)-r*.85,near=.6+.4*o.zoom.ride;up.copy(U);G.copy(fwd);
-  if(o.view=='ride'&&cm.how=='trail'){
-    const h=back(S,min(cm.back(r)*near,S.dist-S.base*DS-1),P);up.copy(upOf(P));tangent(G,P);raise(P,(mode=='launch'?h*.55:0)+low+cm.up(r)*near);
-  }else{
-    raise(P.copy(S.n),S.h*(mode=='launch'&&!cm.hops?.55:o.view=='ride'&&cm.hops?1:0)+low);
-    if(o.view=='ride'){
-      if(byLook()){const t=facing()-yaw-orbit;orbit+=Math.atan2(sin(t),cos(t))*(free>=1?0:free>0?min(1,dt*3/free):1);free=free>=1?1:max(0,free-dt*1.3)}   // after looking around with grip held, ease back in behind
-      if(cm.how=='gaze'&&byLook())dir.copy(F).applyAxisAngle(U,orbit);else dir.copy(C);
-      P.addScaledVector(U,cm.up(r)*near).addScaledVector(dir,-cm.back(r)*near);
-    }
+  const cm=CAMS[o.cam],near=.6+.4*o.zoom.ride;
+  raise(P.copy(S.n),(mode=='launch'?S.h*.55:0)+ride(r)-r*.85);
+  if(o.view=='ride'){
+    if(byLook()){const t=facing()-yaw-orbit;orbit+=Math.atan2(sin(t),cos(t))*(free>=1?0:free>0?min(1,dt*3/free):1);free=free>=1?1:max(0,free-dt*1.3)}   // after looking around with grip held, ease back in behind
+    const far=v.back(r)*near;
+    if(cm.how=='trail'){back(S,min(far,S.dist-S.base*DS-1),dir);raise(dir,0);dir.sub(raise(G.copy(S.n),0));dir.addScaledVector(U,-dir.dot(U))}
+    else if(cm.how=='gaze'&&byLook())dir.copy(F).applyAxisAngle(U,orbit).multiplyScalar(-far);
+    else dir.copy(C).multiplyScalar(-far);
+    P.addScaledVector(U,v.up(r)*near).add(dir);
   }
   a.set(0,cos(tilt),sin(tilt)).applyAxisAngle(UP,yaw);A.set(0,sin(tilt),-cos(tilt)).applyAxisAngle(UP,yaw);
-  basis(up,G,qa);basis(a.clone(),A.clone(),qb);rig.quaternion.copy(qa).multiply(qb.invert());
+  basis(U,fwd,qa);basis(a.clone(),A.clone(),qb);rig.quaternion.copy(qa).multiply(qb.invert());
   A.copy(home);if(v.ahead){a.set(0,-v.down,-v.ahead).applyAxisAngle(UP,yaw);A.add(a)}
   rig.position.copy(P).sub(a.copy(A).multiplyScalar(k).applyQuaternion(rig.quaternion));rig.scale.setScalar(k);
   // signs stay put in front of you
