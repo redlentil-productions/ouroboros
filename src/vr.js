@@ -7,18 +7,16 @@ const VIEW={
   table:{tilt:s=>s?.3:.5,size:r=>flat?30+13*r:22+13*r,ahead:.95,down:.5,sick:0},      // a globe or a table in front of you
   ride:{tilt:()=>0,size:r=>.9+1.1*r,back:r=>4.4+5.4*r,up:r=>2+4.1*r,sick:1}             // just behind the snake
 };
-/* Ways to follow the snake, all from the height and distance in VIEW.ride; A flips through them.
-   swing: comes round behind the snake at `rate`. gaze: always behind it as you look, so it moves with your head and never after it.
-   trail: slides along the path the head took. */
-const CAMS=[
-  {name:'Swings round after you',how:'swing',rate:2.6},
-  {name:'No swing',how:'gaze',rate:2.6},
-  {name:'Quicker swing',how:'swing',rate:5.2},
-  {name:'Follows the body',how:'trail',rate:2.6}
+/* Ways to steer on the tabletop; A flips through them. `lock`: the table turns so that the snake always heads away from you. */
+const STEERS=[
+  {name:'Stick turns left and right',how:'stick',lock:true,say:'Stick: turn the snake left or right'},
+  {name:'Turn your head to turn',how:'head',lock:true,say:'Turn your head left or right to turn the snake'},
+  {name:'Goes where you look',how:'look',say:'The snake follows the ring. Move it by looking'},
+  {name:'Point the stick where to go',how:'point',say:'Point the stick where the snake should go'}
 ];
-const o={on:false,view:'table',cam:0,zoom:{table:1,ride:1},preview:false};
-let session=null,home=null,yaw=0,signYaw=0,spun=0,orbit=0,free=0,k=0,snap=true,black=0,blur_=0,said='',menuSaid='',wasStage=-1;
-const head={p:V(0,1.6,0),q:new T.Quaternion()},F=V(0,0,1),C=V(0,0,1),N0=V(0,1,0),P=V(),U=V(),A=V(),a=V(),b=V(),c=V(),G=V(),dir=V(),m4=new T.Matrix4(),qa=new T.Quaternion(),qb=new T.Quaternion();
+const o={on:false,view:'table',steer:0,zoom:{table:1,ride:1},preview:false};
+let session=null,home=null,yaw=0,signYaw=0,spun=0,k=0,snap=true,black=0,blur_=0,said='',menuSaid='',wasStage=-1;
+const head={p:V(0,1.6,0),q:new T.Quaternion()},F=V(0,0,1),C=V(0,0,1),N0=V(0,1,0),P=V(),U=V(),A=V(),a=V(),b=V(),c=V(),spot=V(),ray=V(),m4=new T.Matrix4(),qa=new T.Quaternion(),qb=new T.Quaternion();
 
 /* sky, and a mask for fades and for narrowing the view while you turn */
 const shade=(vars,frag,more)=>new T.ShaderMaterial({uniforms:vars,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 d;'+frag,side:T.BackSide,depthTest:false,depthWrite:false,fog:false,...more});
@@ -27,6 +25,8 @@ const dome=new T.Mesh(new T.SphereGeometry(60,32,20),skyMat);dome.renderOrder=-1
 const maskMat=shade({black:{value:0},near:{value:0}},'uniform float black,near;void main(){float a=acos(clamp(-normalize(d).z,-1.,1.));gl_FragColor=vec4(0.,0.,.01,max(black,near*smoothstep(.45,.85,a)));}',{transparent:true});
 const mask=new T.Mesh(new T.SphereGeometry(.5,32,24),maskMat);mask.renderOrder=900;
 rig.add(dome,mask);
+const ring=new T.Group();for(const [w,z,col] of [[.009,0,'#3a1420'],[.005,.0005,'#ffcf3f']]){const m=new T.Mesh(new T.RingGeometry(.03-w,.03+w,36),new T.MeshBasicMaterial({color:col,depthTest:false,depthWrite:false,fog:false,transparent:true}));m.renderOrder=950+z*1000;ring.add(m)}
+rig.add(ring);
 
 /* signs: canvases on flat panels */
 function sign(w,h,wide){
@@ -42,12 +42,12 @@ function signs(){
   info.mesh.visible=!open;card.mesh.visible=open;chart.mesh.visible=!open&&flat&&!$('map').hidden;
   if(chart.mesh.visible&&mapT>=.09){chart.g.clearRect(0,0,300,300);chart.g.drawImage($('map'),0,0,300,300);chart.tex.needsUpdate=true}
   if(open){
-    const say=$('title').textContent+'|'+$('msg').textContent+'|'+$('go').textContent+o.view+o.cam;if(say===menuSaid)return;menuSaid=say;
+    const say=$('title').textContent+'|'+$('msg').textContent+'|'+$('go').textContent+o.view+o.steer;if(say===menuSaid)return;menuSaid=say;
     const g=card.g;g.clearRect(0,0,1024,720);box_(g,8,8,1008,704,48,'#fff4d6');g.textAlign='center';g.fillStyle='#ff5232';g.font="76px 'Titan One',sans-serif";g.fillText($('title').textContent,512,112);
     g.fillStyle='#3a1420';g.font='700 36px Nunito,sans-serif';wrap(g,$('msg').textContent,512,176,900,46);
     box_(g,152,350,720,84,30,'#ff5a3c');g.fillStyle='#fff';g.font="42px 'Titan One',sans-serif";g.fillText('Trigger: '+$('go').textContent,512,407);
     g.fillStyle='#3a1420';g.font='700 33px Nunito,sans-serif';
-    [byLook()?'Look where you want to go. Stick: turn the view':'Stick: steer',o.view=='ride'?'Trigger: hop     X: pause     A: next camera ('+(o.cam+1)+' of '+CAMS.length+')':'Trigger or A: hop     X: pause','B or Y: swap between tabletop and behind the snake',byLook()?'Hold grip: look around without steering. Add the stick: size':'Hold grip and push the stick up or down: change the size','Click the stick: put everything back in front of you'].forEach((s,i)=>g.fillText(s,512,482+i*50));
+    [byLook()?'Look where you want to go. Stick: turn the view':STEERS[o.steer].say,o.view=='ride'?'Trigger or A: hop     X: pause':'Trigger: hop     X: pause     A: next steering ('+(o.steer+1)+' of '+STEERS.length+')','B or Y: swap between tabletop and behind the snake',byLook()?'Hold grip: look around without steering. Add the stick: size':'Hold grip and push the stick up or down: change the size','Click the stick: put everything back in front of you'].forEach((s,i)=>g.fillText(s,512,482+i*50));
     card.tex.needsUpdate=true;return}
   const say=[$('count').textContent,$('len').textContent,t,$('goals').textContent,[...$('goals').children].map(e=>e.className).join(),$('bar').firstChild.style.width].join('|');if(say===said)return;said=say;
   const g=info.g;g.clearRect(0,0,1024,300);g.textAlign='center';g.lineJoin='round';
@@ -72,21 +72,12 @@ function place(dt){
   U.copy(S.u);
   // F is the room's own "straight ahead": carried along as the globe rolls, never turned by the snake's steering
   if(snap&&byLook())yaw=signYaw=facing();                          // whichever way you face is the way the snake sets off
-  if(snap)orbit=free=0;
   if(snap){F.copy(S.f);C.copy(S.f);k=want}
   else if(!flat)F.applyQuaternion(qa.setFromUnitVectors(N0,U));
-  tangent(F,S.n);N0.copy(U);C.lerp(S.f,min(1,dt*(byLook()?CAMS[o.cam].rate:2)));tangent(C,S.n);k+=(want-k)*min(1,dt*1.5);snap=false;
-  const tilt=v.tilt(flat),fwd=o.view=='table'||byLook()?F:C;
-  const cm=CAMS[o.cam],near=.6+.4*o.zoom.ride;
+  tangent(F,S.n);N0.copy(U);C.lerp(S.f,min(1,dt*(o.view=='table'?8:byLook()?2.6:2)));tangent(C,S.n);k+=(want-k)*min(1,dt*1.5);snap=false;
+  const tilt=v.tilt(flat),fwd=(o.view=='table'?!STEERS[o.steer].lock:byLook())?F:C;
   raise(P.copy(S.n),(mode=='launch'?S.h*.55:0)+ride(r)-r*.85);
-  if(o.view=='ride'){
-    if(byLook()){const t=facing()-yaw-orbit;orbit+=Math.atan2(sin(t),cos(t))*(free>=1?0:free>0?min(1,dt*3/free):1);free=free>=1?1:max(0,free-dt*1.3)}   // after looking around with grip held, ease back in behind
-    const far=v.back(r)*near;
-    if(cm.how=='trail'){back(S,min(far,S.dist-S.base*DS-1),dir);raise(dir,0);dir.sub(raise(G.copy(S.n),0));dir.addScaledVector(U,-dir.dot(U))}
-    else if(cm.how=='gaze'&&byLook())dir.copy(F).applyAxisAngle(U,orbit).multiplyScalar(-far);
-    else dir.copy(C).multiplyScalar(-far);
-    P.addScaledVector(U,v.up(r)*near).add(dir);
-  }
+  if(v.back){const near=.6+.4*o.zoom.ride;P.addScaledVector(U,v.up(r)*near).addScaledVector(C,-v.back(r)*near)}
   a.set(0,cos(tilt),sin(tilt)).applyAxisAngle(UP,yaw);A.set(0,sin(tilt),-cos(tilt)).applyAxisAngle(UP,yaw);
   basis(U,fwd,qa);basis(a.clone(),A.clone(),qb);rig.quaternion.copy(qa).multiply(qb.invert());
   A.copy(home);if(v.ahead){a.set(0,-v.down,-v.ahead).applyAxisAngle(UP,yaw);A.add(a)}
@@ -129,13 +120,18 @@ function controls(dt){
     if(hit(3))centre();
     if(hit(5))swap();
     const menu=!$('menu').hidden;
-    if(hit(0)||hit(4)&&s.handedness!='left'){if(menu)$('go').click();else if(hit(4)&&o.view=='ride')next();else hop()}
+    if(hit(0)||hit(4)&&s.handedness!='left'){if(menu)$('go').click();else if(hit(4)&&o.view=='table')next();else hop()}
     else if(hit(4)){if(menu)$('go').click();else pause()}}
   steer(x,y,grip,dt);
 }
+const aside=()=>{const t=facing()-yaw;return Math.atan2(sin(t),cos(t))};        // how far the head is turned from straight ahead, left positive
+function aim(){                                                  // the spot on the globe or the disc in the middle of your view
+  rig.localToWorld(spot.copy(head.p));ray.set(0,0,-1).applyQuaternion(head.q).applyQuaternion(rig.quaternion);let t;
+  if(flat)t=ray.y<-.01?-spot.y/ray.y:-1;else{const m=spot.dot(ray),q=m*m-spot.lengthSq()+R*R;t=q>0?-m-Math.sqrt(q):-1}
+  if(t<=0||t>k*9)return false;spot.addScaledVector(ray,t);return true;
+}
 function steer(x,y,grip,dt){
   const push=Math.hypot(x,y);
-  if(grip)free=1;else if(free>=1)free=.99;
   if(grip){if(abs(y)>.25)o.zoom[o.view]=clamp(o.zoom[o.view]*exp(y*dt*1.1),.4,2.5);key.l=key.r=0;return}
   if(!session)return;
   let turn=0;spun=0;
@@ -143,12 +139,19 @@ function steer(x,y,grip,dt){
     if(mode!='play'){key.l=key.r=0;return}
     if(abs(x)>.2){spun=x;F.applyAxisAngle(U,-x*1.5*dt)}            // the stick turns the room, for when you cannot turn any further yourself
     const t=facing()-yaw;a.copy(F).applyAxisAngle(U,t);b.crossVectors(S.f,a);const off=Math.atan2(b.dot(U),S.f.dot(a));turn=abs(off)<.04?0:clamp(off*2.5,-1,1);
-  }else  if(push>.3&&o.view=='table'){                                  // point the stick where the snake should go
-    a.crossVectors(F,U).multiplyScalar(x).addScaledVector(F,-y).normalize();b.crossVectors(S.f,a);turn=clamp(Math.atan2(b.dot(U),S.f.dot(a))*2.5,-1,1);
-  }else if(abs(x)>.15)turn=-x;
+  }else{
+    const how=STEERS[o.steer].how,toward=()=>{b.crossVectors(S.f,a);return clamp(Math.atan2(b.dot(U),S.f.dot(a))*2.5,-1,1)};
+    if(how=='point'){if(push>.3){a.crossVectors(F,U).multiplyScalar(x).addScaledVector(F,-y).normalize();turn=toward()}}
+    else if(abs(x)>.15)turn=-x;                                    // the stick always turns it, whatever else does
+    else if(how=='head'){const t=aside();turn=Math.sign(t)*clamp((abs(t)-.09)/.45,0,1)}   // straight on within 5 degrees, hardest at 30
+    else if(how=='look'){
+      if(aim()){a.copy(spot).sub(raise(c.copy(S.n),0));a.addScaledVector(U,-a.dot(U));if(a.length()/k>.07)turn=toward()}   // looking right at its head: straight on
+      else{a.copy(F).applyAxisAngle(U,aside());turn=toward()}
+    }
+  }
   key.l=max(0,turn);key.r=max(0,-turn);
 }
-function next(){o.cam=(o.cam+1)%CAMS.length;black=1;toast('Camera '+(o.cam+1)+' of '+CAMS.length+': '+CAMS[o.cam].name,3)}
+function next(){o.steer=(o.steer+1)%STEERS.length;black=1;snap=true;toast('Steering '+(o.steer+1)+' of '+STEERS.length+': '+STEERS[o.steer].name,3)}
 function swap(){o.view=o.view=='table'?'ride':'table';black=1;snap=true;if(session)yaw=signYaw=facing();document.body.classList.toggle('ride',o.view=='ride')}
 
 /* ---------- every frame ---------- */
@@ -161,7 +164,10 @@ o.input=(dt,frame)=>{
 o.render=dt=>{
   if(!home){ren.render(scene,cam);return}
   const was=a.copy(C).clone();place(dt);fit();signs();
-  const v=VIEW[o.view],turning=byLook()?abs(spun)*1.2+(CAMS[o.cam].how=='swing'?was.angleTo(C)/max(dt,.004)*.25:0):was.angleTo(C)/max(dt,.004);
+  ring.visible=!!session&&o.view=='table'&&STEERS[o.steer].how=='look'&&mode=='play'&&aim();
+  if(ring.visible){ring.quaternion.copy(rig.quaternion).invert().multiply(qa.setFromUnitVectors(a.set(0,0,1),flat?UP:b.copy(spot).normalize()));ring.position.copy(rig.worldToLocal(spot))}
+
+  const v=VIEW[o.view],turning=byLook()?abs(spun)*1.2+was.angleTo(C)/max(dt,.004)*.25:was.angleTo(C)/max(dt,.004);
   blur_+=((v.sick&&mode!='menu'?clamp(.25+turning*.9+(mode=='launch'?1:0),0,.96):0)-blur_)*min(1,dt*4);
   black=max(0,black-dt*2.5);maskMat.uniforms.near.value=blur_;
   const veil=+$('veil').style.opacity||0;o.veil=(o.veil||0)+(veil-(o.veil||0))*min(1,dt*7);maskMat.uniforms.black.value=max(black,o.veil);
@@ -200,6 +206,6 @@ real.then(yes=>{
   for(const [id,view] of [['vrtable','table'],['vrride','ride']]){$(id).disabled=LOW;$(id).onclick=()=>{if(yes)go(view);else begin(view)}}
 });
 $('vrswap').onclick=e=>{e.currentTarget.blur();swap()};$('vrnext').onclick=e=>{e.currentTarget.blur();next()};$('vrout').onclick=e=>{e.currentTarget.blur();o.leave()};
-o.swap=swap;o.next=next;o.CAMS=CAMS;o.facing=facing;o.rig=rig;o.eye=eye;o.info=()=>({k,home,head,veil:o.veil,session:!!session});
+o.swap=swap;o.next=next;o.STEERS=STEERS;o.facing=facing;o.rig=rig;o.eye=eye;o.info=()=>({k,home,head,veil:o.veil,session:!!session});
 return o;
 })();
